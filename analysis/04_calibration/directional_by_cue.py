@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 from _common import MODELS, ROBUST, FULL3X  # noqa: E402
 from _regression import ols_through_origin, deming  # noqa: E402
 
@@ -51,7 +52,7 @@ def slope_rows(mt: pd.DataFrame) -> list[dict]:
 def committed_baseline() -> pd.DataFrame:
     recs = []
     for model in MODELS:
-        df = pd.read_csv(FULL3X / f"luna_eval_{model}.csv", low_memory=False,
+        df = read_result_csv(FULL3X / f"luna_eval_{model}.csv", low_memory=False,
                          usecols=["cue_family", "luna_pred_stance", "liberal_sign"])
         b = df[df.cue_family == "baseline"]
         disc = np.where(b["luna_pred_stance"] > 60, 1,

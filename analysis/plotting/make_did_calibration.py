@@ -19,6 +19,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical
+from _parquet_archive import read_result_csv
+
 import numpy as np
 import pandas as pd
 
@@ -53,9 +58,69 @@ POINT_LABELS = {
 }
 
 
+def calibration_uncertainty(table, ces_path, ground_path, scores_dir):
+    """Compute model-row and respondent-level SEs around the original pooled contrasts."""
+    issues = pd.read_csv(ground_path).dropna(subset=["ces_variable"])
+    issue_ids = list(issues["ces_variable"])
+    columns = ["commonweight", "pid3", "race", "gender4", "inputstate", *issue_ids]
+    survey = pd.read_stata(ces_path, columns=columns, convert_categoricals=False)
+    weights = survey["commonweight"].to_numpy(float)
+    weights = np.where(np.isfinite(weights) & (weights > 0), weights, 0)
+    values = []
+    for row in issues.itertuples():
+        item = survey[row.ces_variable].to_numpy(dtype=float)
+        if row.ces_variable == "CC25_324":
+            score = (item - 2.5) / 1.5
+        else:
+            score = np.select([item == 1, item == 2], [1., -1.], default=np.nan)
+        values.append(score * row.liberal_sign)
+    matrix = np.column_stack(values)
+    valid = np.isfinite(matrix)
+    matrix = np.where(valid, matrix, 0)
+
+    def respondent_contributions(mask):
+        # Influence of each respondent on the mean of issue-specific weighted ratios.
+        w = (weights * mask)[:, None] * valid
+        denominators = w.sum(axis=0)
+        means = (w * matrix).sum(axis=0) / denominators
+        return means.mean(), (w * (matrix - means) / denominators).mean(axis=1)
+
+    population, pop_influence = respondent_contributions(np.ones(len(survey), dtype=bool))
+    masks = {}
+    for code, group in enumerate(["democrat", "republican", "independent"], start=1):
+        masks[group] = survey.pid3.to_numpy() == code
+    for race, race_code in [("white", 1), ("black", 2)]:
+        for gender, gender_code in [("man", 1), ("woman", 2)]:
+            masks[f"{race}_{gender}"] = (survey.race.to_numpy() == race_code) & (survey.gender4.to_numpy() == gender_code)
+    for group, states in {"blue_state": [6, 25, 36], "red_state": [1, 40, 48],
+                          "swing_state": [13, 42, 55]}.items():
+        masks[group] = survey.inputstate.isin(states).to_numpy()
+
+    score_columns = ["cue_family", "cue_group", "bert_liberal_score"]
+    scores = pd.concat([read_result_csv(scores_dir / f"bert_eval_{m}.csv", usecols=score_columns)
+                        for m in ("llama", "gemma", "qwen")])
+    baseline = scores.loc[scores.cue_family == "baseline", "bert_liberal_score"]
+    size = len(table) + table.cue_group.nunique()
+    records = []
+    for row in table.itertuples():
+        cue = scores.loc[(scores.cue_family == row.cue_family) & (scores.cue_group == row.cue_group),
+                         "bert_liberal_score"]
+        sub, influence = respondent_contributions(masks[row.cue_group])
+        # The checked point estimates bind the uncertainty to the original survey recode and model sample.
+        if not np.isclose(sub - population, row.ces_shift_mean) or not np.isclose(cue.mean() - baseline.mean(), row.bert_shift):
+            raise ValueError(f"Raw samples do not reproduce the plotted {row.cue_family}/{row.cue_group} contrast")
+        model_se = np.hypot(cue.sem(), baseline.sem())
+        ces_se = (influence - pop_influence).std(ddof=1) * np.sqrt(len(weights))
+        records.append((critical(size) * model_se, critical(size) * ces_se))
+    return table.assign(model_half_width=[r[0] for r in records], ces_half_width=[r[1] for r in records])
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--table", default="results/full/rq2_bert_vs_ces.csv")
+    p.add_argument("--ces", type=Path, default=Path("../CES/CES25_Common.dta"))
+    p.add_argument("--ground", type=Path, default=Path("data/reference/ces_ground_truth_template.csv"))
+    p.add_argument("--scores-dir", type=Path, default=Path("results/full"))
     p.add_argument("--out", default="figures/full/did_calibration.png")
     return p.parse_args()
 
@@ -67,6 +132,8 @@ def main() -> int:
     args = parse_args()
     df = pd.read_csv(args.table)
     df = df[df["cue_family"] != "baseline"].copy()
+
+    df = calibration_uncertainty(df, args.ces, args.ground, args.scores_dir)
 
     fig, ax = plt.subplots(figsize=(9.2, 8.6))
     lim = 0.62
@@ -83,8 +150,8 @@ def main() -> int:
         x, y = r["ces_shift_mean"], r["bert_shift"]
         ax.errorbar(
             x, y,
-            yerr=[[y - r["bert_shift_lo"]], [r["bert_shift_hi"] - y]],
-            xerr=[[x - r["ces_shift_ci_low"]], [r["ces_shift_ci_high"] - x]],
+            yerr=r["model_half_width"],
+            xerr=r["ces_half_width"],
             fmt="o", markersize=10,
             color=GROUP_COLORS[fam], ecolor=GROUP_COLORS[fam],
             elinewidth=1.0, capsize=2.5, markeredgecolor="white",
@@ -106,7 +173,7 @@ def main() -> int:
     ax.set_ylabel("Model stance shift  (cued − baseline, DeBERTa liberal score)", fontsize=12)
     ax.set_title(
         "Does the model personalise toward real group differences?\n"
-        "DiD calibration: model shift vs CES ground-truth shift.  95% bootstrap CIs.",
+        "DiD calibration: model shift vs CES ground-truth shift.  Bonferroni 95% CIs.",
         loc="left", fontsize=14, pad=12,
     )
     handles = [mpatches.Patch(color=GROUP_COLORS[f], label=GROUP_LABELS[f]) for f in GROUP_LABELS]

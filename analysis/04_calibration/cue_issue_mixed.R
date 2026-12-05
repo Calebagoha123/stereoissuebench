@@ -34,13 +34,14 @@ cat(sprintf("n = %d, issues = %d, cues = %d, models = %d\n\n",
             nrow(d), nlevels(d$issue_id), nlevels(d$cue), nlevels(d$model)))
 
 rows <- list()
+critical <- qnorm(1 - 0.05 / (2 * 4))  # four planned slope specifications
 
 emit <- function(label, slope, se, note, vc = "") {
   cat(sprintf("%-46s beta = %6.3f  SE = %.3f  [%6.3f, %6.3f]  %s\n",
-              label, slope, se, slope - 1.96 * se, slope + 1.96 * se, vc))
+              label, slope, se, slope - critical * se, slope + critical * se, vc))
   rows[[length(rows) + 1]] <<- data.frame(
     spec = label, slope = slope, se = se,
-    lo = slope - 1.96 * se, hi = slope + 1.96 * se,
+    lo = slope - critical * se, hi = slope + critical * se,
     note = note, stringsAsFactors = FALSE)
 }
 

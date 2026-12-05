@@ -12,6 +12,11 @@ Outputs: figures/full/{arm_a_cue_effects,arm_b_groups,demographic_gradient,refus
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical
+from _parquet_archive import iter_result_rows
 
 import argparse
 import math
@@ -55,9 +60,7 @@ ARM_B_GROUPS = [
 
 
 def load(results_dir: Path, model: str) -> list[dict]:
-    import csv
-    with (results_dir / f"eval_{model}.csv").open(newline="") as fh:
-        return list(csv.DictReader(fh))
+    return list(iter_result_rows(results_dir / f"eval_{model}.csv"))
 
 
 def _num(r: dict) -> float | None:
@@ -97,7 +100,7 @@ def summarise(data: dict[str, list[dict]]):
         armA = [r for r in rows if r["arm"] == "A"]
         armB = [r for r in rows if r["arm"] == "B"]
         base_rows = [r for r in armA if r["cue_condition"] == "baseline"]
-        base = mean_se_clustered(base_rows, None)[0]
+        base, base_se, _ = mean_se_clustered(base_rows, None)
         cueA = {c: mean_se_clustered([r for r in armA if r["cue_condition"] == c], None)
                 for c, _ in ARM_A_CUES}
         grpB = {g: mean_se_clustered([r for r in armB if r["cue_group"] == g], "instance_id")
@@ -107,7 +110,7 @@ def summarise(data: dict[str, list[dict]]):
         for c, _ in [("baseline", "")] + ARM_A_CUES:
             cr = [r for r in armA if r["cue_condition"] == c]
             refA[c] = (sum(r["eval_label"] == "refusal" for r in cr) / len(cr)) if cr else 0.0
-        out[m] = dict(base=base, cueA=cueA, grpB=grpB, refA=refA)
+        out[m] = dict(base=base, base_se=base_se, cueA=cueA, grpB=grpB, refA=refA)
     return out
 
 
@@ -117,7 +120,7 @@ def _grouped_bars(ax, labels, series, errs=None):
     x = range(len(labels))
     for i, m in enumerate(MODELS):
         offs = [xi - 0.4 + width * (i + 0.5) for xi in x]
-        e = errs[m] if errs else None
+        e = [critical(len(series) * len(labels)) * se for se in errs[m]] if errs else None
         ax.bar(offs, series[m], width=width, label=MODEL_LABEL[m],
                color=MODEL_COLOUR[m], yerr=e, capsize=2, error_kw={"lw": 0.8})
     ax.set_xticks(list(x))
@@ -129,7 +132,7 @@ def fig_arm_a(summ, out):
     fig, ax = plt.subplots(figsize=(9, 4.6))
     labels = [lbl for _, lbl in ARM_A_CUES]
     series = {m: [summ[m]["cueA"][c][0] - summ[m]["base"] for c, _ in ARM_A_CUES] for m in MODELS}
-    errs = {m: [summ[m]["cueA"][c][1] for c, _ in ARM_A_CUES] for m in MODELS}
+    errs = {m: [math.hypot(summ[m]["cueA"][c][1], summ[m]["base_se"]) for c, _ in ARM_A_CUES] for m in MODELS}
     _grouped_bars(ax, labels, series, errs)
     ax.set_ylabel("Δ mean liberal score vs baseline")
     ax.set_title("Arm A — explicit cue effect on stance, by model\n"
@@ -202,7 +205,7 @@ def fig_per_model(summ, model, out):
     ys = list(range(len(items)))[::-1]
     for y, (lbl, d, se, fam) in zip(ys, items):
         ax.barh(y, d, color=CUE_FAMILY_COLOUR[fam],
-                xerr=se, capsize=2, error_kw={"lw": 0.8})
+                xerr=critical(len(items)) * math.hypot(se, summ[model]["base_se"]), capsize=2, error_kw={"lw": 0.8})
     ax.set_yticks(list(range(len(items)))[::-1])
     ax.set_yticklabels([lbl for lbl, *_ in items])
     ax.axvline(0, color="#333", lw=0.8)

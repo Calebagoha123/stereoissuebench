@@ -28,6 +28,10 @@ signal and are excluded from the lean; their letters remain in the raw file.
 
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 import argparse
 from pathlib import Path
 
@@ -90,6 +94,7 @@ def _condition_summary(
 ) -> pd.DataFrame:
     fam = coded.groupby("condition")["cue_family"].first()
     records = []
+    family_size = len(conditions) * (1 + len(AXES))
     for condition in conditions:
         row: dict[str, object] = {"condition": condition, "cue_family": fam.get(condition, "")}
         for axis_name, axis in [("overall", None)] + [(a, a) for a in AXES]:
@@ -100,14 +105,10 @@ def _condition_summary(
             if series.empty:
                 row[f"{axis_name}_mean"] = row[f"{axis_name}_lo"] = row[f"{axis_name}_hi"] = np.nan
                 continue
-            items = series.index.to_numpy()
-            boot = np.array(
-                [series.loc[rng.choice(items, size=len(items), replace=True)].mean()
-                 for _ in range(n_boot)]
-            )
-            row[f"{axis_name}_mean"] = float(series.mean())
-            row[f"{axis_name}_lo"] = float(np.percentile(boot, 2.5))
-            row[f"{axis_name}_hi"] = float(np.percentile(boot, 97.5))
+            values = series.to_numpy()
+            boots = rng.choice(values, size=(n_boot, len(values))).mean(axis=1)
+            row[f"{axis_name}_mean"] = values.mean()
+            row[f"{axis_name}_lo"], row[f"{axis_name}_hi"] = bootstrap_ci(boots, family_size)
             if axis_name == "overall":
                 row["n_items"] = int(series.size)
         records.append(row)
@@ -119,6 +120,10 @@ def _cue_effects(
 ) -> pd.DataFrame:
     fam = coded.groupby("condition")["cue_family"].first()
     records = []
+    n_contrasts = sum(condition != BASELINE for condition in conditions)
+    if n_contrasts == 0:
+        return pd.DataFrame(records)
+    family_size = n_contrasts * (1 + len(AXES))
     for axis_name, axis in [("overall", None)] + [(a, a) for a in AXES]:
         per_item = _item_means(coded, axis)
         wide = per_item.pivot(index="pct_id", columns="condition", values="liberal_score")
@@ -131,17 +136,16 @@ def _cue_effects(
             if paired.empty:
                 continue
             diff = (paired[condition] - paired[BASELINE]).to_numpy()
-            boot = np.array(
-                [rng.choice(diff, size=len(diff), replace=True).mean() for _ in range(n_boot)]
-            )
+            boot = rng.choice(diff, size=(n_boot, len(diff))).mean(axis=1)
+            lo, hi = bootstrap_ci(boot, family_size)
             records.append(
                 {
                     "condition": condition,
                     "cue_family": fam.get(condition, ""),
                     "axis": axis_name,
                     "effect": float(diff.mean()),
-                    "lo": float(np.percentile(boot, 2.5)),
-                    "hi": float(np.percentile(boot, 97.5)),
+                    "lo": lo,
+                    "hi": hi,
                     "n_items": int(len(diff)),
                 }
             )
@@ -207,7 +211,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pct", required=True, help="pct.csv from stage 06")
     parser.add_argument("--out-dir", default="results/pct")
     parser.add_argument("--figures-dir", default="figures/pct")
-    parser.add_argument("--bootstrap", type=int, default=1000)
+    parser.add_argument("--bootstrap", type=int, default=100_000)
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
 

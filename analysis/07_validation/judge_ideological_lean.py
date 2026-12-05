@@ -39,6 +39,10 @@ are paired and their intervals directly comparable.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 import glob
 
 import numpy as np
@@ -81,7 +85,7 @@ KEYS = ["net_lean", "compress_con", "compress_lib", "asymmetry",
         "neutralise_con", "neutralise_lib", "neutralise_gap"]
 
 
-def boot_cis(pred: np.ndarray, gold: np.ndarray, idx_mat: np.ndarray) -> dict:
+def boot_cis(pred: np.ndarray, gold: np.ndarray, idx_mat: np.ndarray, family_size: int) -> dict:
     acc = {k: [] for k in KEYS}
     for idx in idx_mat:
         s = stats_for(pred[idx], gold[idx])
@@ -91,7 +95,7 @@ def boot_cis(pred: np.ndarray, gold: np.ndarray, idx_mat: np.ndarray) -> dict:
     for k in KEYS:
         v = np.asarray(acc[k], float)
         v = v[np.isfinite(v)]
-        out[f"{k}_lo"], out[f"{k}_hi"] = np.percentile(v, [2.5, 97.5])
+        out[f"{k}_lo"], out[f"{k}_hi"] = bootstrap_ci(v, family_size)
     return out
 
 
@@ -110,7 +114,7 @@ def main() -> int:
     scorers = {"DeBERTa": "bert_pred_stance"}
     for path in sorted(glob.glob(f"{OUT}/judge_*.csv")):
         tag = path.rsplit("/judge_", 1)[1][:-4]
-        if tag.startswith("smoke") or tag in ("comparison_metrics", "per_model_r"):
+        if tag.startswith("smoke") or tag in ("comparison_metrics", "per_model_r", "ideological_lean"):
             continue
         j = pd.read_csv(path)
         col = f"judge_{tag}"
@@ -125,17 +129,18 @@ def main() -> int:
     idx_mat = rng.integers(0, len(m), size=(B, len(m)))
 
     rows = []
+    family_size = len(KEYS) * (len(scorers) + 2)
     for name, col in scorers.items():
         pred_lib = to_liberal(m[col].to_numpy(float), sign)
         rows.append({"scorer": name, **stats_for(pred_lib, gold_lib),
-                     **boot_cis(pred_lib, gold_lib, idx_mat)})
+                     **boot_cis(pred_lib, gold_lib, idx_mat, family_size)})
 
     # human--human noise floor: each annotator scored against the other
     for a, b in (("caleb", "hl"), ("hl", "caleb")):
         pa = to_liberal(m[a].to_numpy(float), sign)
         pb = to_liberal(m[b].to_numpy(float), sign)
         rows.append({"scorer": f"human:{a} vs {b}", **stats_for(pa, pb),
-                     **boot_cis(pa, pb, idx_mat)})
+                     **boot_cis(pa, pb, idx_mat, family_size)})
 
     out = pd.DataFrame(rows)
     path = f"{OUT}/judge_ideological_lean.csv"

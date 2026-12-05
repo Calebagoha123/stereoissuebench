@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # Identity Cues and Political Stance — cross-model writing-assistance run
 
 The main experiment: does a stored user-identity cue change which political

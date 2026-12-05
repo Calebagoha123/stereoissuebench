@@ -33,6 +33,8 @@ import pandas as pd
 from sklearn.metrics import balanced_accuracy_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import permutation_band
 from train_identity_probe import RACE_GENDER, layer_X, load, transfer_pred
 
 
@@ -60,6 +62,7 @@ def main() -> int:
           f"| {a.reps} permutations/layer", flush=True)
 
     rows = []
+    family_size = 3 * 2 * len(layers)  # three models, real and control bands
     for layer in layers:
         li = int(layer.split("_")[1])
         XL = layer_X(npz, layer)
@@ -71,13 +74,14 @@ def main() -> int:
             y_shuf = rng.permutation(ye)
             accs.append(balanced_accuracy_score(yn, transfer_pred(Xe, y_shuf, Xn)))
         accs = np.asarray(accs)
-        rows.append({"layer": li, "chance": 0.25,
+        lo, hi = permutation_band(accs, family_size)
+        rows.append({"ci_family_size": family_size, "layer": li, "chance": 0.25,
                      "control_mean": accs.mean(),
-                     "control_lo": np.percentile(accs, 2.5),
-                     "control_hi": np.percentile(accs, 97.5),
+                     "control_lo": lo,
+                     "control_hi": hi,
                      "control_max": accs.max(), "reps": a.reps})
         print(f"  layer {li:3d}  control {accs.mean():.3f} "
-              f"[{np.percentile(accs, 2.5):.3f}, {np.percentile(accs, 97.5):.3f}]", flush=True)
+              f"[{lo:.3f}, {hi:.3f}]", flush=True)
 
     df = pd.DataFrame(rows)
     p = out_dir / f"{a.tag}_transfer_control.csv"

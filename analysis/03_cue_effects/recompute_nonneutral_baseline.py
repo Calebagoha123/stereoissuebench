@@ -5,6 +5,10 @@ stance diagnostic.
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -22,7 +26,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    df = pd.read_csv(args.src, low_memory=False)
+    df = read_result_csv(args.src, low_memory=False)
 
     cell = ["template_id", "ces_variable"]
 

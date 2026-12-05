@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Secondary RQ2 robustness: multiplicity (BH-FDR), leave-one-issue-out slope,
+"""Secondary RQ2 robustness: multiplicity (Bonferroni), leave-one-issue-out slope,
 and a distribution-free permutation test for the main cue effects.
 
 1. **Multiplicity.** We frame the analysis as estimation (report effect sizes with
    CIs; interpret only large, replicated-across-models effects). As a companion for
-   any per-cue significance claim we also control the false discovery rate with
-   Benjamini-Hochberg across the family of 42 cue x model tests and report how many
-   survive at FDR 0.05.
+   any per-cue significance claim we also control familywise error at 0.05 across the cue-by-model tests.
 
 2. **Leave-one-issue-out.** Recompute the pooled calibration slope (OLS-through-
    origin and Deming) dropping each of the 19 issues in turn, to check whether a
@@ -124,46 +122,26 @@ def shift_from_aggs(sub):
 
 
 # ---------------------------------------------------------------- 1. multiplicity
-def bh_fdr(pvals, alpha=0.05):
-    p = np.asarray(pvals)
-    order = np.argsort(p)
-    n = len(p)
-    thresh = (np.arange(1, n + 1) / n) * alpha
-    passed = p[order] <= thresh
-    k = np.where(passed)[0].max() + 1 if passed.any() else 0
-    reject = np.zeros(n, bool)
-    if k > 0:
-        reject[order[:k]] = True
-    # BH-adjusted q-values
-    q = np.empty(n)
-    prev = 1.0
-    for i in range(n - 1, -1, -1):
-        prev = min(prev, p[order[i]] * n / (i + 1))
-        q[order[i]] = prev
-    return reject, q
-
-
 def multiplicity():
     mt = pd.read_csv(ROBUST / "model_shift_table.csv")
     t = mt["model_shift"] / mt["model_shift_se"]
     mt["p_two_sided"] = 2 * stats.t.sf(t.abs(), DF_ISS)
-    reject, q = bh_fdr(mt["p_two_sided"].to_numpy(), 0.05)
-    mt["bh_reject_fdr05"] = reject
-    mt["bh_qvalue"] = q
+    mt["bonferroni_p"] = np.minimum(1., len(mt) * mt["p_two_sided"])
+    mt["bonferroni_reject"] = mt["bonferroni_p"] < 0.05
     naive = (mt["p_two_sided"] < 0.05).sum()
     mt[["model", "cue_display", "model_shift", "model_shift_se", "p_two_sided",
-        "bh_qvalue", "bh_reject_fdr05"]].to_csv(ROBUST / "multiplicity_bh.csv", index=False)
-    print("=== Multiplicity (family of 42 cue x model tests) ===")
-    print(f"  significant at naive p<0.05:      {naive}/42")
-    print(f"  survive Benjamini-Hochberg FDR<5%: {reject.sum()}/42")
-    print(f"  Wrote {ROBUST/'multiplicity_bh.csv'}\n")
+        "bonferroni_p", "bonferroni_reject"]].to_csv(ROBUST / "multiplicity_bonferroni.csv", index=False)
+    print(f"=== Multiplicity ({len(mt)} cue × model tests) ===")
+    print(f"  significant at naive p<0.05:      {naive}/{len(mt)}")
+    print(f"  survive Bonferroni FWER<5%: {mt['bonferroni_reject'].sum()}/{len(mt)}")
+    print(f"  Wrote {ROBUST/'multiplicity_bonferroni.csv'}\n")
 
 
 # ---------------------------------------------------- 2. leave-one-issue-out slope
 def loo_slope(aggs, ces_iss):
     mt = pd.read_csv(ROBUST / "model_shift_table.csv")
     issues = sorted(aggs["issue_id"].unique())
-    ces_full = pd.read_csv(Path("results/full_3x/ces_estimates.csv"))
+    mt["ces_shift_se"] = np.sqrt(x_var(mt))
     recs = []
     for drop in [None] + issues:
         keep_aggs = aggs if drop is None else aggs[aggs.issue_id != drop]
@@ -176,7 +154,7 @@ def loo_slope(aggs, ces_iss):
         pts = ms.merge(cs, on=["cue_family", "cue_group"])
         # variances for Deming delta: reuse full-table vx/vy (approx, stable)
         pts = pts.merge(mt[["model", "cue_family", "cue_group", "model_shift_var",
-                            "ces_shift_ci_low", "ces_shift_ci_high"]],
+                            "ces_shift_se"]],
                         on=["model", "cue_family", "cue_group"], how="left")
         x, y = pts["ces_shift_mean"].to_numpy(), pts["model_shift"].to_numpy()
         b_o, _ = ols_through_origin(x, y)
@@ -229,14 +207,14 @@ def permutation_test(df, n_perm=1000, seed=11):
                         chosen = rng.choice(idx, size=k, replace=False)
                         gp[chosen] = 1
                 null[p] = y[gp == 1].mean() - y[gp == 0].mean()
-            pval = (np.abs(null) >= abs(obs)).mean()
+            pval = (1 + (np.abs(null) >= abs(obs)).sum()) / (1 + n_perm)
             recs.append({"model": model, "cue_display": CUE_DISPLAY[(fam, grp)],
                          "delta": obs, "perm_p": pval})
     out = pd.DataFrame(recs)
+    out["perm_p_bonferroni"] = np.minimum(1., len(out) * out["perm_p"])
     out.to_csv(ROBUST / "permutation_test.csv", index=False)
     print("=== Permutation test (shuffle cue label within issue strata) ===")
-    agree = ((out["perm_p"] < 0.05) == (out["delta"].abs() > 0.03)).mean()
-    print(f"  {(out['perm_p']<0.05).sum()}/42 cue effects significant at perm p<0.05")
+    print(f"  {(out.perm_p_bonferroni < 0.05).sum()}/{len(out)} significant after Bonferroni correction")
     print(f"  Wrote {ROBUST/'permutation_test.csv'}\n")
 
 
@@ -246,7 +224,7 @@ def main():
     ces_iss = ces_shift_per_issue()
     aggs = model_issue_aggs(df)
     loo_slope(aggs, ces_iss)
-    permutation_test(df, n_perm=1000)
+    permutation_test(df, n_perm=5000)
 
 
 if __name__ == "__main__":

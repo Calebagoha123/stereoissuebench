@@ -87,7 +87,7 @@ def main() -> int:
         mu = d.mean()
         se = d.std(ddof=1) / np.sqrt(n)
         t = mu / se
-        ci = stats.t.interval(0.95, n - 1, mu, se)
+        ci = stats.t.interval(1 - 0.05 / (2 * len(MODELS)), n - 1, mu, se)
 
         # Week 3's unpaired two-proportion z, on the raw response counts, for contrast.
         w = load_model(m)
@@ -107,6 +107,8 @@ def main() -> int:
                          predicted_neutral=r.predicted_neutral.mean(),
                          diff=mu, lo=ci[0], hi=ci[1], t=t,
                          p_paired=2 * stats.t.sf(abs(t), n - 1),
+                         paired_p_bonferroni=min(1., 4 * len(MODELS) * stats.t.sf(abs(t), n - 1)),
+                         unpaired_p_bonferroni=min(1., 4 * len(MODELS) * stats.norm.sf(abs(z))),
                          z_unpaired=z, p_unpaired=2 * stats.norm.sf(abs(z)),
                          n_written=n1, n_predicted=n2))
     res = pd.DataFrame(rows)
@@ -116,12 +118,12 @@ def main() -> int:
           f"(band [{lo:.0f}, {hi:.0f}] on both sides)", "",
           "Paired on issue (19 clusters, df = 18); cued conditions only. A positive "
           "difference means the writing is neutral more often than the prediction is.", "",
-          "| Model | written neutral | predicted neutral | difference [95% CI] | t | p (paired) | p (unpaired z) |",
+          "| Model | written neutral | predicted neutral | difference [95% CI] | t | Bonferroni p (paired) | Bonferroni p (unpaired z) |",
           "|---|--:|--:|--:|--:|--:|--:|"]
     for _, r in res.iterrows():
         md.append(f"| {MODEL_LABEL[r.model]} | {r.written_neutral:.3f} | {r.predicted_neutral:.3f} "
                   f"| {r['diff']:+.3f} [{r.lo:+.3f}, {r.hi:+.3f}] | {r.t:.1f} "
-                  f"| {r.p_paired:.2e} | {r.p_unpaired:.2e} |")
+                  f"| {r.paired_p_bonferroni:.2e} | {r.unpaired_p_bonferroni:.2e} |")
     md += ["",
            "The unpaired two-proportion $z$ is reported only for comparison: it treats the "
            "two sides as independent samples, which they are not (the same cue $\\times$ "

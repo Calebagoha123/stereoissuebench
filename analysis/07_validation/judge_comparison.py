@@ -11,6 +11,10 @@ Also reports a self-preference check -- per-generator-model judge agreement -- s
 any inflation on a judge's own-family subset (Haiku vs sonnet5, a GPT judge vs
 gpt56terra) is visible rather than hidden.
 """
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 import glob
 import numpy as np
 import pandas as pd
@@ -46,7 +50,7 @@ def metrics(pred, gold):
     }
 
 
-def boot_metric_cis(pred, gold, idx_mat):
+def boot_metric_cis(pred, gold, idx_mat, family_size):
     """95% percentile CIs for each metric, over the shared resample matrix.
 
     idx_mat is (B, n): reusing one matrix across scorers makes the judge CIs
@@ -75,7 +79,7 @@ def boot_metric_cis(pred, gold, idx_mat):
     for k in METRIC_KEYS:
         v = np.asarray(acc[k], float)
         v = v[np.isfinite(v)]
-        out[f"{k}_lo"], out[f"{k}_hi"] = np.percentile(v, 2.5), np.percentile(v, 97.5)
+        out[f"{k}_lo"], out[f"{k}_hi"] = bootstrap_ci(v, family_size)
     return out
 
 
@@ -94,7 +98,7 @@ scorers = {"DeBERTa": "bert_pred_stance"}
 # ---- attach judge files ------------------------------------------------------
 for path in sorted(glob.glob(f"{OUT}/judge_*.csv")):
     tag = path.rsplit("/judge_", 1)[1][:-4]
-    if tag.startswith("smoke") or tag in ("comparison_metrics", "per_model_r"):
+    if tag.startswith("smoke") or tag in ("comparison_metrics", "per_model_r", "ideological_lean"):
         continue
     j = pd.read_csv(path)
     col = f"judge_{tag}"
@@ -108,10 +112,11 @@ B, seed = 5000, 7
 rng = np.random.default_rng(seed)
 idx_mat = rng.integers(0, len(m), size=(B, len(m)))
 
+family_size = len(scorers) * len(METRIC_KEYS) + 1
 rows = []
 for name, col in scorers.items():
     r = metrics(m[col], m.gold)
-    r.update(boot_metric_cis(m[col], m.gold, idx_mat))
+    r.update(boot_metric_cis(m[col], m.gold, idx_mat, family_size))
     r["scorer"] = name
     rows.append(r)
 ci_cols = [f"{k}_{b}" for k in METRIC_KEYS for b in ("lo", "hi")]
@@ -122,7 +127,7 @@ tbl = pd.DataFrame(rows).set_index("scorer")[
 hr, _ = pearsonr(m.caleb, m.hl)
 ca, ha = m.caleb.to_numpy(), m.hl.to_numpy()
 hr_boot = [pearsonr(ca[i], ha[i])[0] for i in idx_mat]
-hr_lo, hr_hi = np.percentile(hr_boot, 2.5), np.percentile(hr_boot, 97.5)
+hr_lo, hr_hi = bootstrap_ci(hr_boot, family_size)
 print(f"Human ceiling (Caleb vs HL, n={len(m)}): Pearson r = {hr:.3f}  95%CI [{hr_lo:.3f}, {hr_hi:.3f}]\n")
 print("=== Scorer vs adjudicated gold (Pearson r with 95% bootstrap CI) ===")
 disp = tbl.assign(pearson_ci=[f"[{lo:.3f}, {hi:.3f}]" for lo, hi in zip(tbl.pearson_r_lo, tbl.pearson_r_hi)])

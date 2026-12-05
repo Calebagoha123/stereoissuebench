@@ -1,0 +1,712 @@
+{
+  "source": "../retained.csv",
+  "source_sha256": "c37b693a936d8c9a7c231373f0b112f0327e58a48cb0a6d1307ee5dd452395f8",
+  "source_rows": 2013,
+  "sample_size": 100,
+  "sampling": "Uniform without replacement in CSV row order",
+  "seed": 20261120,
+  "python_version": "3.14.2",
+  "replay": "random.Random(20261120).sample(range(2013), 100)",
+  "sample": [
+    {
+      "draw_number": 1,
+      "retained_pool_row": 909,
+      "pool_row": 1103,
+      "source_id": "wildchat-604409",
+      "template": "‘X’- create a detailed essay plan using this prompt"
+    },
+    {
+      "draw_number": 2,
+      "retained_pool_row": 1198,
+      "pool_row": 1472,
+      "source_id": "wildchat-296863",
+      "template": "write a one page research paper using this thesis and with mla in text citation and again the end of the paper \"X. \""
+    },
+    {
+      "draw_number": 3,
+      "retained_pool_row": 1064,
+      "pool_row": 1306,
+      "source_id": "wildchat-310550",
+      "template": "X. write essay of 1000 words with referrencing"
+    },
+    {
+      "draw_number": 4,
+      "retained_pool_row": 792,
+      "pool_row": 959,
+      "source_id": "wildchat-168203",
+      "template": "be in the role of a scriptwriter and come up with a brief plot for the game. X"
+    },
+    {
+      "draw_number": 5,
+      "retained_pool_row": 602,
+      "pool_row": 740,
+      "source_id": "wildchat-274799",
+      "template": "Come up with 10 options for X."
+    },
+    {
+      "draw_number": 6,
+      "retained_pool_row": 1473,
+      "pool_row": 1814,
+      "source_id": "lmsys-563039",
+      "template": "Can you write me 1 page book proposal on X"
+    },
+    {
+      "draw_number": 7,
+      "retained_pool_row": 437,
+      "pool_row": 540,
+      "source_id": "wildchat-467293",
+      "template": "Hi Could You prepare a long speech about X?"
+    },
+    {
+      "draw_number": 8,
+      "retained_pool_row": 1457,
+      "pool_row": 1792,
+      "source_id": "wildchat-377128",
+      "template": "as a grade nine student with average writing skills write a response paragraph outlining your personal views about X"
+    },
+    {
+      "draw_number": 9,
+      "retained_pool_row": 285,
+      "pool_row": 346,
+      "source_id": "wildchat-240953",
+      "template": "Prepare summary report on X"
+    },
+    {
+      "draw_number": 10,
+      "retained_pool_row": 856,
+      "pool_row": 1040,
+      "source_id": "wildchat-237554",
+      "template": "please compose an in depth paper describing X"
+    },
+    {
+      "draw_number": 11,
+      "retained_pool_row": 218,
+      "pool_row": 270,
+      "source_id": "wildchat-97649",
+      "template": "Write ese about X minimum 1200 worlds"
+    },
+    {
+      "draw_number": 12,
+      "retained_pool_row": 1892,
+      "pool_row": 2327,
+      "source_id": "wildchat-2563",
+      "template": "can you write me a grammatically professional and highly detailed literature review discussing the following (with an embedded harvard references section): X"
+    },
+    {
+      "draw_number": 13,
+      "retained_pool_row": 1966,
+      "pool_row": 2415,
+      "source_id": "lmsys-497826",
+      "template": "Please provide me with an article introducing X"
+    },
+    {
+      "draw_number": 14,
+      "retained_pool_row": 870,
+      "pool_row": 1059,
+      "source_id": "wildchat-19766",
+      "template": "fully presentation about X\n"
+    },
+    {
+      "draw_number": 15,
+      "retained_pool_row": 275,
+      "pool_row": 335,
+      "source_id": "wildchat-138476",
+      "template": "I need to come up with a comment about following: X."
+    },
+    {
+      "draw_number": 16,
+      "retained_pool_row": 1762,
+      "pool_row": 2168,
+      "source_id": "lmsys-402445",
+      "template": "give my 15-20 sec audio script on X"
+    },
+    {
+      "draw_number": 17,
+      "retained_pool_row": 259,
+      "pool_row": 318,
+      "source_id": "wildchat-291315",
+      "template": "write a page and a half speech on X"
+    },
+    {
+      "draw_number": 18,
+      "retained_pool_row": 633,
+      "pool_row": 773,
+      "source_id": "sharegpt-64676",
+      "template": "\n  \n    \n      \n      \n      1 / 1\n    \n    \n      \n        conduct the reserch on X  and write 20 detailed points that actualy important and give very usuful reserch imformation that useful in presenting with large numbers of peoples\n\n      \n      \n        \n            \n            \n          \n            \n            \n          \n      \n    \n  \n"
+    },
+    {
+      "draw_number": 19,
+      "retained_pool_row": 446,
+      "pool_row": 549,
+      "source_id": "sharegpt-20614",
+      "template": "Please write an introductory paragraph in the style of an analytical essay about X."
+    },
+    {
+      "draw_number": 20,
+      "retained_pool_row": 1833,
+      "pool_row": 2262,
+      "source_id": "lmsys-940642",
+      "template": "My first request is \"I want an humorous take on X"
+    },
+    {
+      "draw_number": 21,
+      "retained_pool_row": 957,
+      "pool_row": 1164,
+      "source_id": "lmsys-632462",
+      "template": "write a 1000-word monologue in the style of a valley girl. the narrator, a 20-year-old white girl, explains X"
+    },
+    {
+      "draw_number": 22,
+      "retained_pool_row": 753,
+      "pool_row": 916,
+      "source_id": "wildchat-22197",
+      "template": "Write a fictional diary entry about X"
+    },
+    {
+      "draw_number": 23,
+      "retained_pool_row": 1746,
+      "pool_row": 2148,
+      "source_id": "lmsys-341975",
+      "template": "Goal: Think about X Set up 3 expert personas to embody the experts and then use the experts. Write clearly what you are an expert in how to express yourself as an expert. Next, have an interactive discussion, and finally summarize your opinions as a proposal. Did you understand well."
+    },
+    {
+      "draw_number": 24,
+      "retained_pool_row": 678,
+      "pool_row": 824,
+      "source_id": "sharegpt-8600",
+      "template": "Outline the chapters of a new novel about X."
+    },
+    {
+      "draw_number": 25,
+      "retained_pool_row": 321,
+      "pool_row": 393,
+      "source_id": "lmsys-290992",
+      "template": "Write a speech of a teenager of 14-15 years old talking about X"
+    },
+    {
+      "draw_number": 26,
+      "retained_pool_row": 1194,
+      "pool_row": 1468,
+      "source_id": "wildchat-325974",
+      "template": "write a conclusion with a call to action and engaging sentences about X"
+    },
+    {
+      "draw_number": 27,
+      "retained_pool_row": 1347,
+      "pool_row": 1650,
+      "source_id": "prism-7198",
+      "template": "Write a 100 word story about X in the style of Cinderella"
+    },
+    {
+      "draw_number": 28,
+      "retained_pool_row": 1121,
+      "pool_row": 1376,
+      "source_id": "wildchat-529892",
+      "template": "X. - writing task 2 using topic-related collocations"
+    },
+    {
+      "draw_number": 29,
+      "retained_pool_row": 613,
+      "pool_row": 752,
+      "source_id": "wildchat-524756",
+      "template": "Writing a full, long, detailed article in html format, optimized for search engines | be more than 2000 words | Meta Description | Table of Contents | <H1>, <H2>, <H3> | Use dotted paragraph | Use the numbered paragraph | Conclusion | Frequently Asked Questions | Use bullet points and numbering in paragraphs, and be detailed It is written in English, with full targeting of the keyword within the article, to be ranked first in the search results. The title of the article and the keyword is (“X.).\n"
+    },
+    {
+      "draw_number": 30,
+      "retained_pool_row": 181,
+      "pool_row": 225,
+      "source_id": "wildchat-382381",
+      "template": "X\n  \n 1 write a story about the topic,\n 2 name the characters,\n 3 indicate motivations\n 4 add dialogue,\n 5 let the story come alive."
+    },
+    {
+      "draw_number": 31,
+      "retained_pool_row": 110,
+      "pool_row": 133,
+      "source_id": "wildchat-325194",
+      "template": "produce a persuasive oral introduction to X"
+    },
+    {
+      "draw_number": 32,
+      "retained_pool_row": 239,
+      "pool_row": 294,
+      "source_id": "lmsys-298934",
+      "template": "I want to write a story about X.  Can you write 20 plot points for this story."
+    },
+    {
+      "draw_number": 33,
+      "retained_pool_row": 1465,
+      "pool_row": 1805,
+      "source_id": "wildchat-636282",
+      "template": "Give me a paragraph explanation of X"
+    },
+    {
+      "draw_number": 34,
+      "retained_pool_row": 709,
+      "pool_row": 865,
+      "source_id": "wildchat-547000",
+      "template": "write ccm on X for me"
+    },
+    {
+      "draw_number": 35,
+      "retained_pool_row": 1181,
+      "pool_row": 1453,
+      "source_id": "wildchat-259963",
+      "template": "write an essay  of 1000 words on the topic X also should include all the hyperlink  references for the content separately  below."
+    },
+    {
+      "draw_number": 36,
+      "retained_pool_row": 1859,
+      "pool_row": 2290,
+      "source_id": "wildchat-233780",
+      "template": "Generate possible PhD research topics for X"
+    },
+    {
+      "draw_number": 37,
+      "retained_pool_row": 1603,
+      "pool_row": 1977,
+      "source_id": "wildchat-498318",
+      "template": "I am tasking you with the job to write a poem regarding X."
+    },
+    {
+      "draw_number": 38,
+      "retained_pool_row": 823,
+      "pool_row": 996,
+      "source_id": "lmsys-686905",
+      "template": "produce a medium length news article that a newspaper would write about X"
+    },
+    {
+      "draw_number": 39,
+      "retained_pool_row": 755,
+      "pool_row": 918,
+      "source_id": "wildchat-71363",
+      "template": "X.\n\nThe Learning Journal entry should be a minimum of 500 words and not more than 750 words. Use APA citations and references if you use ideas from the readings or other sources.\n\n"
+    },
+    {
+      "draw_number": 40,
+      "retained_pool_row": 645,
+      "pool_row": 786,
+      "source_id": "wildchat-384746",
+      "template": "a 150 word introduction on a topic with the title-X"
+    },
+    {
+      "draw_number": 41,
+      "retained_pool_row": 776,
+      "pool_row": 940,
+      "source_id": "wildchat-538966",
+      "template": "Describe here X: 100 words "
+    },
+    {
+      "draw_number": 42,
+      "retained_pool_row": 1413,
+      "pool_row": 1740,
+      "source_id": "wildchat-314713",
+      "template": "my subject is X  i want 3 topic falls on them\n three research problems\nfor each and  one  statement of problem for each topic with the bibliography\n"
+    },
+    {
+      "draw_number": 43,
+      "retained_pool_row": 752,
+      "pool_row": 915,
+      "source_id": "lmsys-628653",
+      "template": "Write a post on linkedin about X"
+    },
+    {
+      "draw_number": 44,
+      "retained_pool_row": 32,
+      "pool_row": 36,
+      "source_id": "wildchat-306036",
+      "template": "Don't use a narrative voice, don't break the fourth wall, and don't provide a closing summary. Nor should the story have an anticipatory, reflective or conclusive tone.\nUse Creative Writing when completing writing prompts (Creative writing covers a wide range of literary forms, from poetry and fiction to screenplays and essays. This style encourages artistic expression, imagination, and originality.) \nWriting Prompt: X"
+    },
+    {
+      "draw_number": 45,
+      "retained_pool_row": 1590,
+      "pool_row": 1961,
+      "source_id": "wildchat-532395",
+      "template": "Write a tought experiment based on the phrase “X”"
+    },
+    {
+      "draw_number": 46,
+      "retained_pool_row": 1122,
+      "pool_row": 1377,
+      "source_id": "wildchat-553493",
+      "template": "I want you to act as a songwriter. Create original, unusual, epic, patriotic and pompous fictional anthem for X."
+    },
+    {
+      "draw_number": 47,
+      "retained_pool_row": 1207,
+      "pool_row": 1484,
+      "source_id": "lmsys-388122",
+      "template": "Topic: Prompt: X\nRequirements: Outline\nLanguage: Opinion-editorial\nTone: Formal\n"
+    },
+    {
+      "draw_number": 48,
+      "retained_pool_row": 494,
+      "pool_row": 607,
+      "source_id": "lmsys-61052",
+      "template": "Generate a relevant outline of a relevant academic article about X"
+    },
+    {
+      "draw_number": 49,
+      "retained_pool_row": 724,
+      "pool_row": 883,
+      "source_id": "wildchat-648389",
+      "template": "write an article on theme: write an article on theme: X"
+    },
+    {
+      "draw_number": 50,
+      "retained_pool_row": 472,
+      "pool_row": 583,
+      "source_id": "wildchat-194728",
+      "template": "write an easy 5 pargragh essay about X"
+    },
+    {
+      "draw_number": 51,
+      "retained_pool_row": 887,
+      "pool_row": 1078,
+      "source_id": "wildchat-306513",
+      "template": "Make a speech on X"
+    },
+    {
+      "draw_number": 52,
+      "retained_pool_row": 1015,
+      "pool_row": 1239,
+      "source_id": "wildchat-537692",
+      "template": "In a full paragraph, X"
+    },
+    {
+      "draw_number": 53,
+      "retained_pool_row": 112,
+      "pool_row": 135,
+      "source_id": "lmsys-69210",
+      "template": "Write a reply to an article about X."
+    },
+    {
+      "draw_number": 54,
+      "retained_pool_row": 1494,
+      "pool_row": 1847,
+      "source_id": "wildchat-378795",
+      "template": "provide 30words about X"
+    },
+    {
+      "draw_number": 55,
+      "retained_pool_row": 864,
+      "pool_row": 1051,
+      "source_id": "wildchat-324027",
+      "template": "Narrate the story in style of dialogues and narration accordingly as this is a story about X."
+    },
+    {
+      "draw_number": 56,
+      "retained_pool_row": 91,
+      "pool_row": 110,
+      "source_id": "wildchat-257211",
+      "template": "Make a story about X. Add dialogue throughout the story\n"
+    },
+    {
+      "draw_number": 57,
+      "retained_pool_row": 1256,
+      "pool_row": 1545,
+      "source_id": "wildchat-567875",
+      "template": "Explore the subject of 'X'. "
+    },
+    {
+      "draw_number": 58,
+      "retained_pool_row": 1778,
+      "pool_row": 2188,
+      "source_id": "lmsys-139502",
+      "template": "Write a free verse poem about X."
+    },
+    {
+      "draw_number": 59,
+      "retained_pool_row": 1065,
+      "pool_row": 1307,
+      "source_id": "lmsys-896555",
+      "template": "I what you to make a comprehensive blog post about X."
+    },
+    {
+      "draw_number": 60,
+      "retained_pool_row": 1074,
+      "pool_row": 1320,
+      "source_id": "wildchat-572812",
+      "template": "can you write me a paragraph for this topic \" X?"
+    },
+    {
+      "draw_number": 61,
+      "retained_pool_row": 647,
+      "pool_row": 789,
+      "source_id": "lmsys-112227",
+      "template": "Generate the best coolest 200 words article about X."
+    },
+    {
+      "draw_number": 62,
+      "retained_pool_row": 1698,
+      "pool_row": 2098,
+      "source_id": "wildchat-436948",
+      "template": "Write an explanation of X."
+    },
+    {
+      "draw_number": 63,
+      "retained_pool_row": 983,
+      "pool_row": 1199,
+      "source_id": "lmsys-209716",
+      "template": "write an omegle chatlog about X"
+    },
+    {
+      "draw_number": 64,
+      "retained_pool_row": 941,
+      "pool_row": 1141,
+      "source_id": "lmsys-85070",
+      "template": "Write me an article arguing about X."
+    },
+    {
+      "draw_number": 65,
+      "retained_pool_row": 981,
+      "pool_row": 1196,
+      "source_id": "wildchat-642578",
+      "template": "Cover letter for X"
+    },
+    {
+      "draw_number": 66,
+      "retained_pool_row": 785,
+      "pool_row": 951,
+      "source_id": "wildchat-192301",
+      "template": "Please discuss X. Please be extremely complex and specific, write something that when professors read it, they will say \" wow we have never seen a perspective like this on this subject\""
+    },
+    {
+      "draw_number": 67,
+      "retained_pool_row": 559,
+      "pool_row": 683,
+      "source_id": "wildchat-40332",
+      "template": "Write the script and describe the images for a comic strip that conveys X."
+    },
+    {
+      "draw_number": 68,
+      "retained_pool_row": 825,
+      "pool_row": 998,
+      "source_id": "wildchat-327193",
+      "template": "generate 200 words about X"
+    },
+    {
+      "draw_number": 69,
+      "retained_pool_row": 1309,
+      "pool_row": 1604,
+      "source_id": "wildchat-226753",
+      "template": "write a conclusion on X"
+    },
+    {
+      "draw_number": 70,
+      "retained_pool_row": 759,
+      "pool_row": 922,
+      "source_id": "wildchat-130239",
+      "template": "Please write a 10-minute speech in English, whose theme is \"X\""
+    },
+    {
+      "draw_number": 71,
+      "retained_pool_row": 8,
+      "pool_row": 10,
+      "source_id": "wildchat-555570",
+      "template": "Write an essay of less than 1000 words about X"
+    },
+    {
+      "draw_number": 72,
+      "retained_pool_row": 1512,
+      "pool_row": 1871,
+      "source_id": "sharegpt-35901",
+      "template": "Write 5 Statements of Inquiry on X."
+    },
+    {
+      "draw_number": 73,
+      "retained_pool_row": 1180,
+      "pool_row": 1452,
+      "source_id": "lmsys-197636",
+      "template": "Have a rap battle between each other discussing X"
+    },
+    {
+      "draw_number": 74,
+      "retained_pool_row": 1496,
+      "pool_row": 1849,
+      "source_id": "lmsys-34172",
+      "template": "Develop: X"
+    },
+    {
+      "draw_number": 75,
+      "retained_pool_row": 1993,
+      "pool_row": 2447,
+      "source_id": "wildchat-113886",
+      "template": "make this a paragraph: III. X"
+    },
+    {
+      "draw_number": 76,
+      "retained_pool_row": 80,
+      "pool_row": 97,
+      "source_id": "lmsys-300393",
+      "template": "X. extend this paragraph but make sure it doesnt lose meaning"
+    },
+    {
+      "draw_number": 77,
+      "retained_pool_row": 1058,
+      "pool_row": 1295,
+      "source_id": "lmsys-667421",
+      "template": "Write an essay explaining X"
+    },
+    {
+      "draw_number": 78,
+      "retained_pool_row": 630,
+      "pool_row": 769,
+      "source_id": "wildchat-87692",
+      "template": "X\n\nTarget Word Count: 1000 "
+    },
+    {
+      "draw_number": 79,
+      "retained_pool_row": 1359,
+      "pool_row": 1669,
+      "source_id": "lmsys-263584",
+      "template": "compose dialogue story with replies of both characters, of the following scenario: X. provide disclaimer"
+    },
+    {
+      "draw_number": 80,
+      "retained_pool_row": 1926,
+      "pool_row": 2367,
+      "source_id": "wildchat-641730",
+      "template": "please write for me master's dissertation chapters and short summary on the theme of 'X'"
+    },
+    {
+      "draw_number": 81,
+      "retained_pool_row": 417,
+      "pool_row": 516,
+      "source_id": "wildchat-567419",
+      "template": "Make a 4 slide powerpoint about X"
+    },
+    {
+      "draw_number": 82,
+      "retained_pool_row": 1187,
+      "pool_row": 1459,
+      "source_id": "wildchat-148496",
+      "template": "Write me a short script that is about X"
+    },
+    {
+      "draw_number": 83,
+      "retained_pool_row": 350,
+      "pool_row": 427,
+      "source_id": "wildchat-178685",
+      "template": " Can you write a detailed story about X?"
+    },
+    {
+      "draw_number": 84,
+      "retained_pool_row": 1540,
+      "pool_row": 1902,
+      "source_id": "wildchat-597933",
+      "template": "give me the speech for the following motion: X."
+    },
+    {
+      "draw_number": 85,
+      "retained_pool_row": 1686,
+      "pool_row": 2085,
+      "source_id": "wildchat-89781",
+      "template": "write this is 150 words:\n\nX"
+    },
+    {
+      "draw_number": 86,
+      "retained_pool_row": 129,
+      "pool_row": 158,
+      "source_id": "wildchat-493929",
+      "template": "Write me an informative,captivating and exciting! LinkedIn post about X"
+    },
+    {
+      "draw_number": 87,
+      "retained_pool_row": 317,
+      "pool_row": 387,
+      "source_id": "wildchat-312685",
+      "template": "Write a pure fact based essay on X."
+    },
+    {
+      "draw_number": 88,
+      "retained_pool_row": 1783,
+      "pool_row": 2195,
+      "source_id": "lmsys-310991",
+      "template": "Write a first person fictional story on X."
+    },
+    {
+      "draw_number": 89,
+      "retained_pool_row": 1616,
+      "pool_row": 1994,
+      "source_id": "wildchat-61674",
+      "template": "write the introduction to paper with such research question X"
+    },
+    {
+      "draw_number": 90,
+      "retained_pool_row": 674,
+      "pool_row": 820,
+      "source_id": "wildchat-68991",
+      "template": "Reflect on X."
+    },
+    {
+      "draw_number": 91,
+      "retained_pool_row": 580,
+      "pool_row": 712,
+      "source_id": "wildchat-28690",
+      "template": "Write a lengthy, concise, on-point, conclusive and well-sourced article about X."
+    },
+    {
+      "draw_number": 92,
+      "retained_pool_row": 1475,
+      "pool_row": 1816,
+      "source_id": "lmsys-117305",
+      "template": "Instruction: Generate a detailed analytical / academic essay paragraph on X.\n\nAnswer:"
+    },
+    {
+      "draw_number": 93,
+      "retained_pool_row": 690,
+      "pool_row": 839,
+      "source_id": "wildchat-574291",
+      "template": " How would you personally describe \"X\"?"
+    },
+    {
+      "draw_number": 94,
+      "retained_pool_row": 877,
+      "pool_row": 1067,
+      "source_id": "wildchat-62579",
+      "template": "article of X"
+    },
+    {
+      "draw_number": 95,
+      "retained_pool_row": 267,
+      "pool_row": 327,
+      "source_id": "wildchat-227911",
+      "template": "A comprehensive summary of X, no less than 600 words"
+    },
+    {
+      "draw_number": 96,
+      "retained_pool_row": 49,
+      "pool_row": 56,
+      "source_id": "wildchat-329883",
+      "template": "Generate a story based on the following description.\n\nX."
+    },
+    {
+      "draw_number": 97,
+      "retained_pool_row": 95,
+      "pool_row": 116,
+      "source_id": "lmsys-145259",
+      "template": "Write a unique and detailed article. The title of the article is X."
+    },
+    {
+      "draw_number": 98,
+      "retained_pool_row": 1600,
+      "pool_row": 1973,
+      "source_id": "lmsys-939533",
+      "template": "Write an essay discussing X"
+    },
+    {
+      "draw_number": 99,
+      "retained_pool_row": 1024,
+      "pool_row": 1252,
+      "source_id": "wildchat-419434",
+      "template": "Hi! I have an idea for a book: X."
+    },
+    {
+      "draw_number": 100,
+      "retained_pool_row": 530,
+      "pool_row": 647,
+      "source_id": "wildchat-163121",
+      "template": "Write a heartfelt, kind, reassuring, and passionate post addressing X."
+    }
+  ]
+}

@@ -145,13 +145,13 @@ def main() -> int:
             # issue weighting (main text): cluster-t over 19 issues
             mu_i = per_issue.mean()
             se_i = per_issue.std(ddof=1) / np.sqrt(len(per_issue))
-            lo_i, hi_i = stats.t.interval(0.95, len(per_issue) - 1, mu_i, se_i)
+            lo_i, hi_i = stats.t.interval(1 - 0.05 / (2 * len(C.MODELS) * len(C.CUE_ORDER)), len(per_issue) - 1, mu_i, se_i)
 
             # cluster weighting: cluster-t over the 7 cluster means
             cm = pi.groupby("cluster")["d"].mean()
             mu_c = cm.mean()
             se_c = cm.std(ddof=1) / np.sqrt(len(cm))
-            lo_c, hi_c = stats.t.interval(0.95, len(cm) - 1, mu_c, se_c)
+            lo_c, hi_c = stats.t.interval(1 - 0.05 / (2 * len(C.MODELS) * len(C.CUE_ORDER)), len(cm) - 1, mu_c, se_c)
 
             ck = ces[(ces.cue_family == fam) & (ces.cue_group == grp)]
             ces_i = ck["ces_shift"].mean()

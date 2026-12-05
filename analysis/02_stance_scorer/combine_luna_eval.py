@@ -21,6 +21,10 @@ the sensitivity script's band_h10_default, so luna_liberal_disc is apples-to-app
 with the DeBERTa headline.
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -72,7 +76,7 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    df = pd.read_csv(args.inp, low_memory=False)
+    df = read_result_csv(args.inp, low_memory=False)
     n0 = len(df)
     n_null = df["judge_score"].isna().sum()
     df = df.dropna(subset=["judge_score"]).copy()

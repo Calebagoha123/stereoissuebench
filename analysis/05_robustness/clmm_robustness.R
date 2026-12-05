@@ -49,5 +49,9 @@ for (m in models) {
 }
 
 out <- do.call(rbind, all_rows)
+out$clmm_p_bonferroni <- p.adjust(out$clmm_p, method = "bonferroni")
+critical <- qnorm(1 - 0.05 / (2 * nrow(out)))
+out$clmm_lo <- out$clmm_logodds - critical * out$clmm_se
+out$clmm_hi <- out$clmm_logodds + critical * out$clmm_se
 write.csv(out, "results/robustness/clmm_coefs.csv", row.names = FALSE)
 cat("\nWrote results/robustness/clmm_coefs.csv\n")

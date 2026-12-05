@@ -30,6 +30,7 @@ import pandas as pd
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 from _common import MODELS, CUE_ORDER, FULL3X, ROBUST, EVAL_PREFIX, _parse_prompt_id
 from _regression import ols_through_origin, deming
 
@@ -38,7 +39,7 @@ RAW_SCORE_COL = f"{EVAL_PREFIX.split('_')[0]}_pred_stance"
 
 
 def load_raw(model):
-    df = pd.read_csv(FULL3X / f"{EVAL_PREFIX}_{model}.csv", low_memory=False,
+    df = read_result_csv(FULL3X / f"{EVAL_PREFIX}_{model}.csv", low_memory=False,
                      usecols=["prompt_id", "arm", "cue_family", "cue_group",
                               "ces_variable", "liberal_sign", RAW_SCORE_COL])
     meta = _parse_prompt_id(df["prompt_id"])

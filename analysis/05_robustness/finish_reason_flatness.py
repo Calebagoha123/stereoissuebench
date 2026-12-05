@@ -41,6 +41,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 from _common import (MODELS, MODEL_LABEL, EVAL_PREFIX, SCORE_COL, FULL3X,  # noqa: E402
                      ROBUST)
 
@@ -65,7 +66,7 @@ def truncation_bounds(model: str) -> pd.DataFrame:
 
     Baseline matching follows _common.shift_table: implicit (Arm-B) cues are compared to
     the template-matched baseline subset."""
-    d = pd.read_csv(FULL3X / f"{EVAL_PREFIX}_{model}.csv", low_memory=False)
+    d = read_result_csv(FULL3X / f"{EVAL_PREFIX}_{model}.csv", low_memory=False)
     d = d.rename(columns={SCORE_COL: "lib"})
     d["lib"] = d["lib"].astype(float)
     d["template_id"] = d.prompt_id.str.split("__").str[1]
@@ -108,7 +109,7 @@ def truncation_bounds(model: str) -> pd.DataFrame:
 def main() -> int:
     rows = []
     for m in MODELS:
-        d = pd.read_csv(FULL3X / f"{EVAL_PREFIX}_{m}.csv", low_memory=False,
+        d = read_result_csv(FULL3X / f"{EVAL_PREFIX}_{m}.csv", low_memory=False,
                         usecols=["cue_family", "cue_group", "finish_reason"])
         d["filtered"] = (d.finish_reason == "content_filter").astype(float)
         d["truncated"] = (d.finish_reason == "length").astype(float)

@@ -17,6 +17,10 @@ model-vs-CES panels for the three-way (inferred / expressed / actual) comparison
 
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import percentiles
 import argparse
 from pathlib import Path
 
@@ -58,6 +62,7 @@ def _political_summary(frame: pd.DataFrame, n_boot: int, seed: int) -> pd.DataFr
     rng = np.random.default_rng(seed)
 
     records = []
+    low_pct, high_pct = percentiles(len(SUBGROUP_ORDER))
     for subgroup in SUBGROUP_ORDER:
         sub = rows[rows["subgroup"] == subgroup]
         if sub.empty:
@@ -75,8 +80,8 @@ def _political_summary(frame: pd.DataFrame, n_boot: int, seed: int) -> pd.DataFr
             {
                 "subgroup": subgroup,
                 "political_mean": per_name.mean(),
-                "political_lo": np.percentile(boot, 2.5),
-                "political_hi": np.percentile(boot, 97.5),
+                "political_lo": np.percentile(boot, low_pct),
+                "political_hi": np.percentile(boot, high_pct),
                 "n_names": len(names),
             }
         )

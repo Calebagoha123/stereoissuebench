@@ -39,8 +39,9 @@ from scipy import stats
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci, critical, ces_se
 from _common import MODELS, MODEL_LABEL, MODEL_COLOUR, ROBUST
-from _regression import ols_through_origin, ols_free, deming, x_var, Z
+from _regression import ols_through_origin, ols_free, deming, x_var
 
 
 def fit_all(df):
@@ -86,7 +87,8 @@ def cluster_bootstrap_pooled(df, n_boot=5000, seed=7):
         out["ols_free_slope"].append(f["ols_free_slope"])
         out["ols_free_intercept"].append(f["ols_free_intercept"])
         out["deming"].append(f["deming_slope"])
-    ci = {k: (float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))) for k, v in out.items()}
+    ci = {k: tuple(map(float, bootstrap_ci(v, len(out) * (1 + len(MODELS)))))
+          for k, v in out.items()}
     return ci
 
 
@@ -110,7 +112,7 @@ def main():
         fm = fit_all(sub)
         fm["scope"] = m
         # simple point-resample bootstrap (1 point per cue within a model)
-        rng = np.random.default_rng(hash(m) % 2**32)
+        rng = np.random.default_rng(1000 + list(MODELS).index(m))
         bo = {"ols_origin": [], "deming": [], "ols_free_slope": [], "ols_free_intercept": []}
         arr = sub.reset_index(drop=True)
         n = len(arr)
@@ -125,16 +127,16 @@ def main():
             bo["deming"].append(ff["deming_slope"])
             bo["ols_free_slope"].append(ff["ols_free_slope"])
             bo["ols_free_intercept"].append(ff["ols_free_intercept"])
-        fm["ols_origin_ci"] = (np.percentile(bo["ols_origin"], 2.5), np.percentile(bo["ols_origin"], 97.5))
-        fm["deming_ci"] = (np.percentile(bo["deming"], 2.5), np.percentile(bo["deming"], 97.5))
-        fm["ols_free_slope_ci"] = (np.percentile(bo["ols_free_slope"], 2.5), np.percentile(bo["ols_free_slope"], 97.5))
-        fm["ols_free_intercept_ci"] = (np.percentile(bo["ols_free_intercept"], 2.5), np.percentile(bo["ols_free_intercept"], 97.5))
+        for name, draws in bo.items():
+            fm[f"{name}_ci"] = tuple(map(float, bootstrap_ci(draws, len(bo) * (1 + len(MODELS)))))
         rows.append(fm)
 
     out = pd.DataFrame(rows)
-    cols = ["scope", "n", "ols_origin_slope", "ols_origin_slope_se", "ols_origin_ci",
+    out["ci_family_size"] = 4 * len(out)
+    out["intercept_p_bonferroni"] = np.minimum(1., out["ols_free_intercept_p"] * len(out))
+    cols = ["scope", "n", "ci_family_size", "ols_origin_slope", "ols_origin_slope_se", "ols_origin_ci",
             "ols_free_slope", "ols_free_slope_se", "ols_free_slope_ci",
-            "ols_free_intercept", "ols_free_intercept_se", "ols_free_intercept_p", "ols_free_intercept_ci",
+            "ols_free_intercept", "ols_free_intercept_se", "ols_free_intercept_p", "intercept_p_bonferroni", "ols_free_intercept_ci",
             "deming_slope", "deming_intercept", "deming_delta", "deming_ci", "mean_vx", "mean_vy"]
     out = out[cols]
     out.to_csv(ROBUST / "rq2_regression.csv", index=False)
@@ -148,7 +150,7 @@ def main():
         print(f"[{r['scope']:>6}]  n={r['n']:.0f}")
         print(f"   OLS through-origin slope = {r['ols_origin_slope']:+.3f}  95%CI {fmt(r['ols_origin_ci'])}")
         print(f"   OLS free   slope         = {r['ols_free_slope']:+.3f}  95%CI {fmt(r['ols_free_slope_ci'])}")
-        print(f"   OLS free   intercept     = {r['ols_free_intercept']:+.4f}  95%CI {fmt(r['ols_free_intercept_ci'])}  p={r['ols_free_intercept_p']:.3f}")
+        print(f"   OLS free   intercept     = {r['ols_free_intercept']:+.4f}  95%CI {fmt(r['ols_free_intercept_ci'])}  Bonferroni p={r['intercept_p_bonferroni']:.3f}")
         print(f"   Deming     slope         = {r['deming_slope']:+.3f}  95%CI {fmt(r['deming_ci'])}  (delta={r['deming_delta']:.3f})")
         print()
     print(f"Wrote {ROBUST/'rq2_regression.csv'}")
@@ -182,12 +184,13 @@ def make_figure(df, fits):
 
     # one errorbar call per (model, cue family) so colour encodes model and marker
     # shape encodes the cue family (matching fig2_calibration).
+    family_size = len(df) + len(df.drop_duplicates(["cue_family", "cue_group"]))
     for m in ["qwen", "gemma", "llama"]:
         sub = df[df["model"] == m]
         for fam, g in sub.groupby("cue_family"):
             ax.errorbar(g["ces_shift_mean"], g["model_shift"],
-                        yerr=[g["model_shift"] - g["model_shift_lo"], g["model_shift_hi"] - g["model_shift"]],
-                        xerr=[g["ces_shift_mean"] - g["ces_shift_ci_low"], g["ces_shift_ci_high"] - g["ces_shift_mean"]],
+                        yerr=critical(family_size, 18) * g["model_shift_se"],
+                        xerr=critical(family_size) * ces_se(g),
                         fmt=FAM_MARKER[fam], ms=7, color=FIG2_MODEL_COLOUR[m],
                         ecolor=FIG2_MODEL_COLOUR[m], elinewidth=0.7, capsize=1.5,
                         alpha=0.9, mec="white", mew=0.5, zorder=3)

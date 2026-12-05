@@ -28,17 +28,18 @@ import pandas as pd
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv, result_csv_exists
 from _common import MODELS, MODEL_LABEL, CUE_ORDER, CUE_DISPLAY, ROBUST
 
 FULL = Path("results/full")
 # Refusal labels + response text live only in the judge-scored full/ run, which
 # covers the open-weight models; the frontier models (Batch API) are not scored
 # here, so restrict the refusal check to models with a local eval file.
-MODELS = [m for m in MODELS if (FULL / f"eval_{m}.csv").exists()]
+MODELS = [m for m in MODELS if result_csv_exists(FULL / f"eval_{m}.csv")]
 
 
 def load_eval(model):
-    d = pd.read_csv(FULL / f"eval_{model}.csv", low_memory=False,
+    d = read_result_csv(FULL / f"eval_{model}.csv", low_memory=False,
                     usecols=["arm", "cue_family", "cue_group", "cue_condition",
                              "template_id", "eval_label", "liberal_score"])
     d["refusal"] = (d["eval_label"] == "refusal")

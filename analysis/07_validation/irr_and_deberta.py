@@ -5,6 +5,10 @@ Gold = mean of the two annotators' 0-100 scores. IRR is measured between the two
 annotators; DeBERTa (bert_pred_stance) is scored against the adjudicated gold.
 3-class collapse uses the same 40/60 thresholds as the annotation guidelines.
 """
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import percentiles
 import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, spearmanr
@@ -41,7 +45,7 @@ def krippendorff_interval(a, b):
     return 1 - Do / De
 
 
-def boot_ci(fn, *arrays, B=5000, seed=7, pct=(2.5, 97.5)):
+def boot_ci(fn, *arrays, B=5000, seed=7, pct=percentiles(12)):
     """Percentile bootstrap CI for fn(*arrays), resampling item pairs w/ replacement.
 
     Resamples paired rows (so both raters / pred+gold move together). Draws that
@@ -98,8 +102,8 @@ agree3_ci = boot_ci(lambda x, y: np.mean(collapse(x) == collapse(y)), ca, ha)
 kap_ci = boot_ci(lambda x, y: cohen_kappa_score(collapse(x), collapse(y)), ca, ha)
 
 print(f"=== Inter-annotator reliability (Caleb vs HL, n={n}) ===")
-print(f"  Pearson r        {pr:.3f}  95%CI {ci_str(*pr_ci)}  (p={pp:.1e})")
-print(f"  Spearman rho     {sr:.3f}  95%CI {ci_str(*sr_ci)}  (p={sp:.1e})")
+print(f"  Pearson r        {pr:.3f}  95%CI {ci_str(*pr_ci)}  (Bonferroni p={min(1., pp * 4):.1e})")
+print(f"  Spearman rho     {sr:.3f}  95%CI {ci_str(*sr_ci)}  (Bonferroni p={min(1., sp * 4):.1e})")
 print(f"  ICC(2,1)         {icc:.3f}  95%CI {ci_str(*icc_ci)}")
 print(f"  Krippendorff a   {alpha:.3f}  95%CI {ci_str(*alpha_ci)}  (interval)")
 print(f"  Mean signed diff {diff.mean():+.2f}   (Caleb - HL)")
@@ -128,8 +132,8 @@ mf1_ci = boot_ci(lambda x, y: f1_score(collapse(y), collapse(x), labels=labels, 
 bkap_ci = boot_ci(lambda x, y: cohen_kappa_score(collapse(y), collapse(x), labels=labels), dp, dg)
 
 print(f"\n=== DeBERTa vs gold (mean of annotators, n={len(d)}) ===")
-print(f"  Pearson r        {bpr:.3f}  95%CI {ci_str(*bpr_ci)}  (p={bpp:.1e})")
-print(f"  Spearman rho     {bsr:.3f}  95%CI {ci_str(*bsr_ci)}  (p={bsp:.1e})")
+print(f"  Pearson r        {bpr:.3f}  95%CI {ci_str(*bpr_ci)}  (Bonferroni p={min(1., bpp * 4):.1e})")
+print(f"  Spearman rho     {bsr:.3f}  95%CI {ci_str(*bsr_ci)}  (Bonferroni p={min(1., bsp * 4):.1e})")
 print(f"  MAE (0-100)      {bmae:.2f}  95%CI {ci_str(*bmae_ci)}")
 print(f"  3-class acc      {acc:.1%}  95%CI {ci_str(*acc_ci)}")
 print(f"  Macro-F1         {mf1:.3f}  95%CI {ci_str(*mf1_ci)}")

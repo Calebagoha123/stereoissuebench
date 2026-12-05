@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # Analysis decision log
 
 An MSc-scale honest substitute for preregistration: which analysis decisions were

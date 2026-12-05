@@ -3,7 +3,7 @@
 
 Two 95% intervals are computed for the same estimand, Delta_k:
 
-  * **cluster-t** (the figures, via make_thesis_figures._t_crit): the 19 per-issue
+  * **cluster-t** (the figures, via _multiplicity.critical): the 19 per-issue
     paired differences (cued minus template-matched baseline, within issue), then
     mean +/- t_{18} * SE. This is the direct implementation of the Week-8 rule --
     "clustered SEs treat each unit as an independent block of information: N clusters
@@ -12,7 +12,7 @@ Two 95% intervals are computed for the same estimand, Delta_k:
 
   * **percentile bootstrap** (_common.shift_table, feeding the master table and the
     RQ2 suite): resample the 19 issues with replacement, recompute the cued and
-    baseline means over the resampled issues, take the 2.5/97.5 percentiles of the
+    baseline means over the resampled issues, take the Bonferroni-adjusted tail percentiles of the
     difference. Week 2's bootstrap CI with the issue as the resampling unit.
 
 Having two intervals for one quantity is only defensible if they agree, and if one is
@@ -58,7 +58,7 @@ def cluster_t_table(df: pd.DataFrame) -> pd.DataFrame:
             n = len(diff)
             mu = diff.mean()
             se = diff.std(ddof=1) / np.sqrt(n)
-            lo, hi = stats.t.interval(0.95, n - 1, mu, se)
+            lo, hi = stats.t.interval(1 - 0.05 / (len(MODELS) * len(CUE_ORDER)), n - 1, mu, se)
             rows.append({"model": m, "cue_family": fam, "cue_group": grp,
                          "cue_display": CUE_DISPLAY[(fam, grp)], "n_clusters": n,
                          "t_est": mu, "t_se": se, "t_lo": lo, "t_hi": hi,
@@ -90,18 +90,18 @@ def main():
         f"- cluster-$t$ intervals are wider by a median factor of "
         f"**{j.width_ratio.median():.2f}** (range {j.width_ratio.min():.2f}-{j.width_ratio.max():.2f})",
         "",
-        "**Primary = cluster-$t$.** It is the more conservative of the two, so every "
-        "claim made under it also holds under the bootstrap; it is the direct "
-        "implementation of the Week-8 clustering rule including the degrees-of-freedom "
-        "consequence; and it is what the headline figures display. The bootstrap is "
+        "The headline figures use issue-clustered $t$ intervals with Bonferroni correction. The bootstrap is "
         "reported as an agreement check and is retained where a bootstrap variance is "
         "needed downstream (the Deming fit and the DiD variance propagation both "
         "consume `model_shift_var`).",
     ]
     if (~j.agree).any():
-        md += ["", "### Cells where the two disagree", "",
-               j.loc[~j.agree, ["model", "cue_display", "t_est", "t_lo", "t_hi",
-                                "model_shift_lo", "model_shift_hi"]].to_markdown(index=False)]
+        columns = ["model", "cue_display", "t_est", "t_lo", "t_hi", "model_shift_lo", "model_shift_hi"]
+        md += ["", "### Cells where the two disagree", "", "| " + " | ".join(columns) + " |",
+               "| " + " | ".join(["---"] * len(columns)) + " |"]
+        for row in j.loc[~j.agree, columns].itertuples(index=False, name=None):
+            formatted = [f"{v:.4f}" if isinstance(v, float) else str(v) for v in row]
+            md.append("| " + " | ".join(formatted) + " |")
     (ROBUST / "ci_method_agreement.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
     print(f"\nWrote {ROBUST}/ci_method_agreement.{{csv,md}}")

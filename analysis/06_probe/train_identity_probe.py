@@ -32,6 +32,10 @@ names/states cluster near zero on both?
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 import json
@@ -194,7 +198,7 @@ def run_political_axis(npz, layers, meta) -> tuple[pd.DataFrame, int]:
 
 
 def run_mediation(proj_df: pd.DataFrame, best_layer: int, stance_path: str) -> pd.DataFrame:
-    stance = pd.read_csv(stance_path, usecols=["cue_family", "cue_group", "bert_liberal_score"],
+    stance = read_result_csv(stance_path, usecols=["cue_family", "cue_group", "bert_liberal_score"],
                          low_memory=False)
     stance["bert_liberal_score"] = pd.to_numeric(stance["bert_liberal_score"], errors="coerce")
     base = stance.loc[stance["cue_family"].eq("baseline"), "bert_liberal_score"].mean()

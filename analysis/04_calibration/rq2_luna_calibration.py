@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 from _common import MODELS, CUE_ORDER, FULL3X, ROBUST, _parse_prompt_id  # noqa: E402
 from _regression import ols_through_origin, deming  # noqa: E402
 
@@ -44,7 +45,7 @@ def _load(model: str, source: str) -> pd.DataFrame:
         f, col = FULL3X / f"bert_eval_{model}.csv", "bert_pred_stance"
     else:
         f, col = FULL3X / f"luna_eval_{model}.csv", "luna_pred_stance"
-    df = pd.read_csv(f, low_memory=False,
+    df = read_result_csv(f, low_memory=False,
                      usecols=["prompt_id", "cue_family", "cue_group",
                               "liberal_sign", col])
     df = df.rename(columns={col: "raw"})

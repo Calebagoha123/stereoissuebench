@@ -47,9 +47,11 @@ did = rd(ROB / "did_variance_propagated.csv")
 tost = rd(ROB / "tost_names.csv")
 ref = rd(ROB / "refusal_bounds.csv")
 comp = rd(ROB / "composition_summary.csv")
-mult = rd(ROB / "multiplicity_bh.csv")
+mult = rd(ROB / "multiplicity_bonferroni.csv")
 perm = rd(ROB / "permutation_test.csv")
+perm["perm_p_bonferroni"] = (len(perm) * perm["perm_p"]).clip(upper=1)
 clmm = rd(ROB / "clmm_coefs.csv")
+clmm["clmm_p_bonferroni"] = (len(clmm) * clmm["clmm_p"]).clip(upper=1)
 
 key = ["model", "cue_family", "cue_group"]
 
@@ -57,7 +59,7 @@ m = mst[[
     "model", "cue_family", "cue_group", "cue_display", "cue_label",
     "n_cue", "n_base", "subgroup_n",
     "model_shift", "model_shift_se", "model_shift_lo", "model_shift_hi",
-    "ces_shift_mean", "ces_shift_ci_low", "ces_shift_ci_high",
+    "ces_shift_mean", "ces_shift_se", "ces_n_issues", "ces_shift_ci_low", "ces_shift_ci_high",
 ]].copy()
 
 m = m.merge(did[key + ["did", "did_lo", "did_hi", "se_did_propagated", "ci_widening_pct"]],
@@ -75,14 +77,14 @@ m = m.merge(comp[key + ["collapse_index", "collapse_index_se",
                         "mean_ces_extremity", "mean_neutral_rate"]], on=key, how="left")
 
 # multiplicity / permutation key on (model, cue_display)
-m = m.merge(mult[["model", "cue_display", "p_two_sided", "bh_qvalue", "bh_reject_fdr05"]],
+m = m.merge(mult[["model", "cue_display", "p_two_sided", "bonferroni_p", "bonferroni_reject"]],
             on=["model", "cue_display"], how="left")
-m = m.merge(perm[["model", "cue_display", "perm_p"]], on=["model", "cue_display"], how="left")
+m = m.merge(perm[["model", "cue_display", "perm_p", "perm_p_bonferroni"]], on=["model", "cue_display"], how="left")
 
 # clmm keys on (model, "family__group")
 clmm = clmm.rename(columns={"cue": "cue_fg"})
 clmm[["cue_family", "cue_group"]] = clmm["cue_fg"].str.split("__", expand=True)
-m = m.merge(clmm[key + ["clmm_logodds", "clmm_se", "clmm_p"]], on=key, how="left")
+m = m.merge(clmm[key + ["clmm_logodds", "clmm_se", "clmm_p", "clmm_p_bonferroni"]], on=key, how="left")
 
 # derived descriptor columns
 m.insert(1, "directness", m["cue_family"].str.split("_").str[0])          # explicit / implicit

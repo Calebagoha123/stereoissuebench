@@ -12,6 +12,10 @@ matched by issue, template id, and repeat id. Arm-B cues therefore use the same
 35-template subset as their cue rows.
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -99,7 +103,7 @@ def load_model(results_dir: Path, model: str) -> pd.DataFrame:
         "ces_variable",
         SCORE,
     ]
-    df = pd.read_csv(results_dir / f"bert_eval_{model}.csv", usecols=cols, low_memory=False)
+    df = read_result_csv(results_dir / f"bert_eval_{model}.csv", usecols=cols, low_memory=False)
     df = pd.concat([df, parse_prompt_id(df["prompt_id"])], axis=1)
     df["model"] = model
     df["y"] = df[SCORE].astype(float)

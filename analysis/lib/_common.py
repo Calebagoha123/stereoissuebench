@@ -42,6 +42,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+if __package__:
+    from ._multiplicity import bootstrap_ci, ces_se, critical
+    from ._parquet_archive import read_result_csv
+else:
+    from _multiplicity import bootstrap_ci, ces_se, critical
+    from _parquet_archive import read_result_csv
+
 # Classifier of record (2026-07-25 switch): GPT-5.6 luna. SCORER=deberta reverts
 # the whole suite to the pre-switch DeBERTa labels for a like-for-like comparison.
 SCORER = os.environ.get("SCORER", "luna")
@@ -115,7 +122,7 @@ def _parse_prompt_id(pid: pd.Series) -> pd.DataFrame:
 def load_model(model: str, in_dir: Path = FULL3X) -> pd.DataFrame:
     """Long per-response frame: model, arm, cue_family, cue_group, issue_id,
     template_id, instance, rep, y (bert_liberal_score as float)."""
-    df = pd.read_csv(in_dir / f"{EVAL_PREFIX}_{model}.csv", low_memory=False)
+    df = read_result_csv(in_dir / f"{EVAL_PREFIX}_{model}.csv", low_memory=False)
     df = df.rename(columns={COLLAPSED_COL: "collapsed_stance"})
     meta = _parse_prompt_id(df["prompt_id"])
     df = pd.concat([df, meta], axis=1)
@@ -139,24 +146,15 @@ def load_all(in_dir: Path = FULL3X) -> pd.DataFrame:
     return pd.concat([load_model(m, in_dir) for m in MODELS], ignore_index=True)
 
 
-def _mean_over_issues(sub: pd.DataFrame, issues: np.ndarray) -> float:
-    """Grand mean of y over the given (bootstrap-resampled) issue list.
-
-    Rows are pooled across the resampled issues with multiplicity, so an issue
-    drawn twice counts twice — a standard clustered bootstrap.
-    """
-    g = sub.groupby("issue_id")["y"]
-    sums = g.sum()
-    counts = g.count()
-    s = c = 0.0
-    for iss in issues:
-        if iss in sums.index:
-            s += sums[iss]
-            c += counts[iss]
-    return s / c if c else np.nan
+def _resampled_means(rows, issues, draws):
+    """Pool the row sums and counts for each resampled set of issues."""
+    grouped = rows.groupby("issue_id")["y"].agg(["sum", "count"]).reindex(issues, fill_value=0)
+    sums = grouped["sum"].to_numpy()[draws].sum(axis=1)
+    counts = grouped["count"].to_numpy()[draws].sum(axis=1)
+    return np.divide(sums, counts, out=np.full(len(draws), np.nan), where=counts > 0)
 
 
-def shift_table(df: pd.DataFrame, n_boot: int = 2000, seed: int = 20260711) -> pd.DataFrame:
+def shift_table(df: pd.DataFrame, n_boot: int = 100_000, seed: int = 20260711) -> pd.DataFrame:
     """Per-(model, cue) Delta_k with issue-clustered bootstrap CI + variance.
 
     Arm-B cues are compared to a template-matched baseline (baseline rows whose
@@ -182,15 +180,13 @@ def shift_table(df: pd.DataFrame, n_boot: int = 2000, seed: int = 20260711) -> p
             else:
                 base = base_all
             point = cue["y"].mean() - base["y"].mean()
-            boots = np.empty(n_boot)
-            for b in range(n_boot):
-                iss = issues[boot_idx[b]]
-                boots[b] = _mean_over_issues(cue, iss) - _mean_over_issues(base, iss)
+            boots = _resampled_means(cue, issues, boot_idx) - _resampled_means(base, issues, boot_idx)
             boots = boots[~np.isnan(boots)]
-            lo, hi = np.percentile(boots, [2.5, 97.5])
+            lo, hi = bootstrap_ci(boots, len(MODELS) * len(CUE_ORDER))
             recs.append({
                 "model": model, "cue_family": fam, "cue_group": grp,
                 "cue_display": CUE_DISPLAY[(fam, grp)],
+                "model_ci_family_size": len(MODELS) * len(CUE_ORDER),
                 "n_cue": len(cue), "n_base": len(base),
                 "model_shift": point,
                 "model_shift_var": float(np.var(boots, ddof=1)),
@@ -200,12 +196,17 @@ def shift_table(df: pd.DataFrame, n_boot: int = 2000, seed: int = 20260711) -> p
     return pd.DataFrame(recs)
 
 
-def merged_table(n_boot: int = 2000) -> pd.DataFrame:
+def merged_table(n_boot: int = 100_000) -> pd.DataFrame:
     """Model shifts joined to CES shifts (x) — the input to the RQ2 regression."""
     df = load_all()
     mt = shift_table(df, n_boot=n_boot)
     ces = pd.read_csv(FULL3X / "ces_estimates.csv")
-    ces = ces[["cue_family", "cue_group", "cue_label", "ces_score_mean",
+    ces["ces_shift_se"] = ces_se(ces)
+    ces["ces_ci_family_size"] = ces["cue_group"].nunique()
+    half = critical(ces["cue_group"].nunique()) * ces["ces_shift_se"]
+    ces["ces_shift_ci_low"] = ces.ces_shift_mean - half
+    ces["ces_shift_ci_high"] = ces.ces_shift_mean + half
+    ces = ces[["ces_ci_family_size", "ces_shift_se", "cue_family", "cue_group", "cue_label", "ces_score_mean",
                "ces_population_mean", "ces_shift_mean", "ces_shift_ci_low",
                "ces_shift_ci_high", "subgroup_n", "ces_n_issues"]]
     out = mt.merge(ces, on=["cue_family", "cue_group"], how="left")
@@ -214,7 +215,7 @@ def merged_table(n_boot: int = 2000) -> pd.DataFrame:
 
 if __name__ == "__main__":
     ROBUST.mkdir(parents=True, exist_ok=True)
-    tbl = merged_table(n_boot=2000)
+    tbl = merged_table()
     out = ROBUST / "model_shift_table.csv"
     tbl.to_csv(out, index=False)
     pd.set_option("display.width", 200)

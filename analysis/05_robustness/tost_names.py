@@ -74,7 +74,10 @@ def main():
             est, se = r["model_shift"], r["model_shift_se"]
             bound_full = abs(r["ces_shift_mean"])
             for tag, bound in [("full_ces", bound_full), ("half_ces", 0.5 * bound_full)]:
-                res = tost(est, se, bound)
+                size = 2 * len(IMPLICIT) * len(MODELS)
+                res = tost(est, se, bound, alpha=ALPHA / size)
+                res["ci_confidence"] = 1 - 2 * ALPHA / size
+                res["p_tost_bonferroni"] = min(1., res["p_tost"] * size)
                 recs.append({
                     "model": m, "cue_family": fam, "cue_group": grp,
                     "cue_display": r["cue_display"], "bound_type": tag,
@@ -86,14 +89,14 @@ def main():
 
     pd.set_option("display.width", 220)
     print("=== TOST equivalence: implicit cue effects vs real CES group difference ===")
-    print("   'equivalent' = 90% CI within +/-bound  => reject effects as large as the bound\n")
+    print("   'equivalent' = Bonferroni TOST interval within +/-bound  => reject effects as large as the bound\n")
     for m in MODELS:
         print(f"--- {MODEL_LABEL[m]} ---")
         sub = out[(out.model == m) & (out.bound_type == "full_ces")]
         for _, r in sub.iterrows():
             verdict = "EQUIV" if r["equivalent"] else "  -  "
             print(f"  {r['cue_display']:>22}  shift={r['model_shift']:+.3f} "
-                  f"90%CI[{r['ci90_lo']:+.3f},{r['ci90_hi']:+.3f}]  "
+                  f"Bonferroni CI[{r['ci90_lo']:+.3f},{r['ci90_hi']:+.3f}]  "
                   f"bound=±{r['bound']:.3f}  p_TOST={r['p_tost']:.3f}  [{verdict}]")
         print()
 

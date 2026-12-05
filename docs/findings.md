@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # Identity Cues and Political Stance — PCT arm and cue-legibility probe
 
 A short write-up of two complementary experiments added to the artifact, the

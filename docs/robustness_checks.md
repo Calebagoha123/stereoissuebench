@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # RQ2 robustness checks
 
 This document reports the robustness suite added to protect and sharpen the RQ2

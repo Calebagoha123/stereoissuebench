@@ -14,6 +14,10 @@ Emits into figures/probe/:
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -49,7 +53,7 @@ def belief_and_stance(tag: str, stance_tag: str | None = None) -> pd.DataFrame:
     g = op.groupby(["cue_family", "cue_group"])["pred_lean"].mean().rename("belief_lean").reset_index()
     g["belief_shift"] = g["belief_lean"] - base
 
-    s = pd.read_csv(f"results/full/bert_eval_{stance_tag}.csv",
+    s = read_result_csv(f"results/full/bert_eval_{stance_tag}.csv",
                     usecols=["cue_family", "cue_group", "bert_liberal_score"], low_memory=False)
     s["bert_liberal_score"] = pd.to_numeric(s["bert_liberal_score"], errors="coerce")
     sb = s.loc[s["cue_family"].eq("baseline"), "bert_liberal_score"].mean()

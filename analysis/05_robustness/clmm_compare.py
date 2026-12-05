@@ -39,11 +39,11 @@ def main():
         rho, p = stats.spearmanr(sub["clmm_logodds"], sub["model_shift"])
         r_pear, _ = stats.pearsonr(sub["clmm_logodds"], sub["model_shift"])
         sign_agree = (np.sign(sub["clmm_logodds"]) == np.sign(sub["model_shift"])).mean()
-        print(f"{MODEL_LABEL[m]:>14}:  Spearman rho={rho:.3f} (p={p:.1e})  "
+        print(f"{MODEL_LABEL[m]:>14}:  Spearman rho={rho:.3f} (Bonferroni p={min(1., (len(clmm_models) + 1) * p):.1e})  "
               f"Pearson r={r_pear:.3f}  sign-agreement={sign_agree*100:.0f}%")
     # pooled
     rho, p = stats.spearmanr(merged["clmm_logodds"], merged["model_shift"])
-    print(f"{'pooled':>14}:  Spearman rho={rho:.3f} (p={p:.1e})")
+    print(f"{'pooled':>14}:  Spearman rho={rho:.3f} (Bonferroni p={min(1., (len(clmm_models) + 1) * p):.1e})")
     print(f"\nWrote {ROBUST/'clmm_vs_delta.csv'}")
 
 

@@ -39,6 +39,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 from _common import (CUE_DISPLAY, CUE_ORDER, MODELS, ROBUST, load_all)  # noqa: E402
 
 N_BOOT = 2000
@@ -107,9 +108,9 @@ def main() -> None:
             ok = ~(np.isnan(dl_full) | np.isnan(dl_sub))
             dl_full, dl_sub, diff = dl_full[ok], dl_sub[ok], diff[ok]
 
-            lo_f, hi_f = np.percentile(dl_full, [2.5, 97.5])
-            lo_s, hi_s = np.percentile(dl_sub, [2.5, 97.5])
-            lo_d, hi_d = np.percentile(diff, [2.5, 97.5])
+            lo_f, hi_f = bootstrap_ci(dl_full, 3 * len(MODELS) * len(ARM_A_CUES))
+            lo_s, hi_s = bootstrap_ci(dl_sub, 3 * len(MODELS) * len(ARM_A_CUES))
+            lo_d, hi_d = bootstrap_ci(diff, 3 * len(MODELS) * len(ARM_A_CUES))
 
             recs.append({
                 "model": model, "cue_family": fam, "cue_group": grp,

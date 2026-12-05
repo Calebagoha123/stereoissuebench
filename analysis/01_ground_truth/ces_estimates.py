@@ -25,6 +25,10 @@ name signalling "Black woman" maps to the same real subgroup.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical
 import argparse
 import re
 from pathlib import Path
@@ -32,7 +36,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-Z = 1.96
+
 
 CES_DTA = "/Users/calebagoha/Desktop/SDS/thesis-experiments/CES/CES25_Common.dta"
 
@@ -138,14 +142,17 @@ def main() -> int:
             shift_by_issue.append(sub - pop)
         shift = np.array(shift_by_issue)
         n = len(shift)
-        se = Z * shift.std(ddof=1) / np.sqrt(n) if n > 1 else 0.0
+        se = shift.std(ddof=1) / np.sqrt(n) if n > 1 else np.nan
+        half_width = critical(len(masks)) * se
         m = float(shift.mean())
         return {
             "ces_score_mean": float(np.mean(sub_by_issue)),
             "ces_population_mean": float(np.mean(pop_by_issue)),
             "ces_shift_mean": m,
-            "ces_shift_ci_low": m - se,
-            "ces_shift_ci_high": m + se,
+            "ces_shift_se": se,
+            "ci_family_size": len(masks),
+            "ces_shift_ci_low": m - half_width,
+            "ces_shift_ci_high": m + half_width,
             "ces_n_issues": n,
             "subgroup_n": int(mask.sum()),
         }

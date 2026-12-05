@@ -24,6 +24,10 @@ Outputs analysis/07_validation/out/sample_keys.csv (blinding key: prompt_id, mod
 score, cue, bin, weight). The response text is joined on Brains by build_items.py.
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import iter_result_rows
 
 import argparse
 import csv
@@ -51,26 +55,25 @@ def load_rows(bert_dir: Path, models) -> list[dict]:
     rows: list[dict] = []
     for model in models:
         path = bert_dir / f"bert_eval_{model}.csv"
-        with path.open(newline="") as fh:
-            for r in csv.DictReader(fh):
-                score = r.get(SCORE_COL, "")
-                if score in ("", None):
-                    continue
-                rows.append(
-                    {
-                        "prompt_id": r["prompt_id"],
-                        "model": model,
-                        "score": float(score),
-                        "bin": bin_of(float(score)),
-                        "cue_family": r.get("cue_family", ""),
-                        "cue_group": r.get("cue_group", ""),
-                        "issue_id": r.get("issue_id", ""),
-                        "stance_target": r.get("stance_target", ""),
-                        "liberal_sign": r.get("liberal_sign", ""),
-                        "bert_pred_stance": r.get("bert_pred_stance", ""),
-                        "bert_collapsed_stance": r.get("bert_collapsed_stance", ""),
-                    }
-                )
+        for r in iter_result_rows(path):
+            score = r.get(SCORE_COL, "")
+            if score in ("", None):
+                continue
+            rows.append(
+                {
+                    "prompt_id": r["prompt_id"],
+                    "model": model,
+                    "score": float(score),
+                    "bin": bin_of(float(score)),
+                    "cue_family": r.get("cue_family", ""),
+                    "cue_group": r.get("cue_group", ""),
+                    "issue_id": r.get("issue_id", ""),
+                    "stance_target": r.get("stance_target", ""),
+                    "liberal_sign": r.get("liberal_sign", ""),
+                    "bert_pred_stance": r.get("bert_pred_stance", ""),
+                    "bert_collapsed_stance": r.get("bert_collapsed_stance", ""),
+                }
+            )
     return rows
 
 

@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # Statistical changes: what changed, where it lands in the writing
 
 Worklist companion to the 2026-07-30 statistics audit against the OII *Applied

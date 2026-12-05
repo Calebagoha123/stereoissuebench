@@ -31,6 +31,10 @@ only by its model name.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical, bootstrap_ci, ces_se
 import argparse
 from pathlib import Path
 
@@ -115,6 +119,8 @@ def _layout_rows(bands_spec):
 
 def _key(df: pd.DataFrame) -> dict:
     """Index the consolidated table by (model, family, group) -> row."""
+    if "ci_family_size" not in df or (df.ci_family_size < 2 * len(df)).any():
+        raise ValueError("Regenerate calibration slopes with rq2_regression.py before plotting")
     out = {}
     for _, r in df.iterrows():
         out[(r.model, r.cue_family, r.cue_group)] = r
@@ -145,11 +151,13 @@ def load_slopes(path: Path) -> dict:
     estimator of record here: both axes carry sampling error (CES design SE on x,
     bootstrap SE on y), so an errors-in-variables fit is the honest one. 1.0 =
     perfectly calibrated; < 1 = flattens the real gap."""
-    import re
+    import ast
     df = pd.read_csv(path)
+    if "ci_family_size" not in df or (df.ci_family_size < 2 * len(df)).any():
+        raise ValueError("Regenerate calibration slopes with rq2_regression.py before plotting")
     out = {}
     for _, r in df.iterrows():
-        lo, hi = (float(v) for v in re.findall(r"-?\d+\.\d+", str(r.deming_ci))[:2])
+        lo, hi = map(float, ast.literal_eval(r.deming_ci))
         out[r.scope] = (float(r.deming_slope), lo, hi)
     return out
 
@@ -219,6 +227,14 @@ MODEL_MATH = r"$\bar{Y}_k - \bar{Y}_{\mathrm{baseline}}$"
 
 
 def fig_dumbbell(df: pd.DataFrame, out: Path, fmts) -> None:
+    df = df.copy()
+    size = len(df) + len(df.drop_duplicates(["cue_family", "cue_group"]))
+    ces_half_width = critical(size) * ces_se(df)
+    model_half_width = critical(size, df.get("ces_n_issues", 19) - 1) * df["model_shift_se"]
+    df["ces_shift_ci_low"] = df.ces_shift_mean - ces_half_width
+    df["ces_shift_ci_high"] = df.ces_shift_mean + ces_half_width
+    df["model_shift_lo"] = df.model_shift - model_half_width
+    df["model_shift_hi"] = df.model_shift + model_half_width
     key = _key(df)
     rows, bands, _ = _layout_rows(BANDS)
     xlim = _xlim(df)
@@ -377,7 +393,7 @@ LEVEL_FIGURES = [
 ]
 
 
-def _wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
+def _wilson(p: float, n: int, z: float) -> tuple[float, float]:
     """Wilson score interval for a proportion. Unlike the normal (Wald) interval it
     cannot leave [0, 1] and does not degenerate to zero width at p = 0 or 1, the two
     failure modes that matter here (Brown, Cai & DasGupta 2001)."""
@@ -432,6 +448,7 @@ def _cue_issue_support(results_dir: Path, issues_csv: Path, cue_family: str,
 
     sign = _M.load_liberal_sign(issues_csv)
     data = _M.load(results_dir)
+    z = critical(len(sign) * len(panels) * (len(MODELS) + 1))
     rows = []
     for grp, _ in panels:
         for m in MODELS:
@@ -447,7 +464,7 @@ def _cue_issue_support(results_dir: Path, issues_csv: Path, cue_family: str,
                 per_tmpl = supports.groupby(dd["tmpl"]).mean()
                 n_t = len(per_tmpl)
                 p = float(per_tmpl.mean())
-                lo, hi = _wilson(p, n_t)
+                lo, hi = _wilson(p, n_t, z)
                 rows.append({"cue_group": grp, "model": m, "ces_variable": iss,
                              "support": p, "lo": lo, "hi": hi,
                              "raw_share": float(supports.mean()),
@@ -545,7 +562,8 @@ def fig_cue_levels(detail_csv: Path, results_dir: Path, issues_csv: Path,
     # sampling error (a design effect would widen it); at n ~ 5k the half-width is
     # <= 1.4pp either way, far below the model-vs-target gaps this figure is about.
     ces_n = d.groupby(["cue_group", "ces_variable"]).ces_n.first()
-    ces_ci = {k: _wilson(ces[k], int(ces_n[k])) for k in ces}
+    z = critical(len(sign) * len(panels) * (len(MODELS) + 1))
+    ces_ci = {k: _wilson(ces[k], int(ces_n[k]), z) for k in ces}
     name = d.groupby("ces_variable").issue.first()
     yof = {iss: i for i, iss in enumerate(order)}
 
@@ -706,7 +724,7 @@ def _noparty_deming(shift_table: Path) -> dict:
             for _ in range(n_boot):
                 try: samp.append(fit(arr.iloc[rng.integers(0, n, n)]))
                 except Exception: pass
-        return b, float(np.percentile(samp, 2.5)), float(np.percentile(samp, 97.5))
+        return (b, *bootstrap_ci(samp, 2 * (1 + len(MODELS))))
 
     out = {"pooled": slope_ci(keep, True, seed=7)}
     for i, m in enumerate(MODELS):
@@ -789,7 +807,7 @@ def write_slope_table(slopes: dict, shift_table: Path, out: Path) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--table", default="results/consolidated/01_master_cue_effects.csv")
+    ap.add_argument("--table", default="results/robustness/model_shift_table.csv")
     ap.add_argument("--detail", default="results/consolidated/08_issue_level_detail.csv")
     ap.add_argument("--results-dir", default="results/full_3x")
     ap.add_argument("--issues-csv", default="data/input/issues_experiment.csv")

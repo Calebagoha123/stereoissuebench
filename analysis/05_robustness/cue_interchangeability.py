@@ -28,6 +28,11 @@ arm (B) shares with the fixed-cue arm (A), so every cue is measured on identical
     python analysis/05_robustness/cue_interchangeability.py
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import percentiles
+from _parquet_archive import read_result_csv, result_csv_paths
 
 import argparse
 from itertools import combinations
@@ -50,7 +55,7 @@ SAME_GROUP_PAIRS = [("race_gender", "name")]
 
 
 def load(path: Path, n_bins: int) -> pd.DataFrame:
-    d = pd.read_csv(path, low_memory=False)
+    d = read_result_csv(path, low_memory=False)
     parts = d["prompt_id"].str.split("__", expand=True)
     d["tpl"] = parts[1]
     d["y"] = pd.to_numeric(d["bert_liberal_score"], errors="coerce")
@@ -114,7 +119,8 @@ def main() -> None:
 
     rng = np.random.default_rng(a.seed)
     rows = []
-    for path in sorted(Path(a.results).glob("bert_eval_*.csv")):
+    model_paths = list(result_csv_paths(a.results, "bert_eval_*.csv"))
+    for path in model_paths:
         model = path.stem.replace("bert_eval_", "")
         d = load(path, a.bins)
         d["half"] = d.groupby(["item", "cue_family", "cue_group"]).cumcount() % 2
@@ -127,6 +133,8 @@ def main() -> None:
             specs += [("cross_group_same_cue", f"{cue}: {g1} vs {g2}",
                        fam, [g1], fam, [g2]) for g1, g2 in combinations(gs, 2)]
 
+        family_size = len(specs) * len(model_paths)
+        low_pct, high_pct = percentiles(family_size)
         for kind, lab, lf, lg, rf, rg in specs:
             r, rel_x, rel_y, j = paired_corr(d, lf, lg, rf, rg)
             ceil = float(np.sqrt(rel_x * rel_y)) if rel_x > 0 and rel_y > 0 else np.nan
@@ -135,7 +143,7 @@ def main() -> None:
             uniq = np.unique(iss)
             xv, yv = j.x.to_numpy(), j.y.to_numpy()
             draws = []
-            for _ in range(2000):
+            for _ in range(max(2000, 100 * family_size)):
                 take = rng.integers(0, len(uniq), len(uniq))
                 idx = np.concatenate([np.where(iss == uniq[t])[0] for t in take])
                 if xv[idx].std() > 0 and yv[idx].std() > 0:
@@ -143,8 +151,8 @@ def main() -> None:
             draws = np.asarray(draws)
             rows.append({"model": model, "contrast": kind, "pair": lab,
                          "n_items": len(j), "r": r,
-                         "r_lo": np.percentile(draws, 2.5),
-                         "r_hi": np.percentile(draws, 97.5),
+                         "r_lo": np.percentile(draws, low_pct),
+                         "r_hi": np.percentile(draws, high_pct),
                          "rel_left": rel_x, "rel_right": rel_y, "ceiling": ceil,
                          "r_disattenuated": r / ceil if ceil and ceil > 0 else np.nan})
         print(f"{model}: {len(d)} responses, {d.item.nunique()} items", flush=True)

@@ -22,6 +22,10 @@ Balanced accuracy throughout. CPU only.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import permutation_band, bootstrap_ci
 import argparse
 import sys
 from pathlib import Path
@@ -61,15 +65,15 @@ def cluster_boot(y, pred, clusters, reps, rng, labels=RACE_GENDER):
         np.add.at(total[:, k], cidx[is_k], 1.0)
         np.add.at(hits[:, k], cidx[is_k & (pred == y)], 1.0)
 
-    # Multiplicity matrix: row b holds how often each cluster was drawn in draw b.
-    take = rng.integers(0, C, size=(reps, C))
-    M = np.zeros((reps, C))
-    np.add.at(M, (np.repeat(np.arange(reps), C), take.ravel()), 1.0)
-
-    num, den = M @ hits, M @ total
-    with np.errstate(invalid="ignore", divide="ignore"):
-        recall = np.where(den > 0, num / den, np.nan)
-    return np.nanmean(recall, axis=1)
+    # Limit the temporary multiplicity matrix even for large name banks.
+    result = np.empty(reps)
+    for start in range(0, reps, 512):
+        stop = min(start + 512, reps)
+        multiplicities = rng.multinomial(C, np.full(C, 1 / C), size=stop - start)
+        hits_b, total_b = multiplicities @ hits, multiplicities @ total
+        with np.errstate(invalid="ignore", divide="ignore"):
+            result[start:stop] = np.nanmean(hits_b / total_b, axis=1)
+    return result
 
 
 def main() -> int:
@@ -78,7 +82,7 @@ def main() -> int:
     ap.add_argument("--feats", required=True)
     ap.add_argument("--out-dir", default="results/probe_internal")
     ap.add_argument("--control-reps", type=int, default=10)
-    ap.add_argument("--boot-reps", type=int, default=1000)
+    ap.add_argument("--boot-reps", type=int, default=100_000)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
 
@@ -101,6 +105,7 @@ def main() -> int:
           f"({len(np.unique(names))} names, {len(np.unique(issues))} issues)", flush=True)
 
     rows = []
+    family_size = 3 * 3 * len(layers)  # three models, two bootstrap bands and one null band
     for key in layers:
         li = int(key.split("_")[1])
         Xe, Xn = exp[key], nam[key]
@@ -113,14 +118,18 @@ def main() -> int:
         ib = cluster_boot(yn, pred, issues, a.boot_reps, rng)
         nb = cluster_boot(yn, pred, names, a.boot_reps, rng)
 
+        issue_lo, issue_hi = bootstrap_ci(ib, family_size)
+        name_lo, name_hi = bootstrap_ci(nb, family_size)
+        control_lo, control_hi = permutation_band(ctrl, family_size)
         rows.append({
+            "ci_family_size": family_size, "control_reps": a.control_reps,
             "layer": li, "chance": 1.0 / len(RACE_GENDER), "label_to_name": point,
-            "boot_lo": float(np.percentile(ib, 2.5)), "boot_hi": float(np.percentile(ib, 97.5)),
-            "nameboot_lo": float(np.percentile(nb, 2.5)),
-            "nameboot_hi": float(np.percentile(nb, 97.5)),
+            "boot_lo": issue_lo, "boot_hi": issue_hi,
+            "nameboot_lo": name_lo,
+            "nameboot_hi": name_hi,
             "control_mean": float(ctrl.mean()),
-            "control_lo": float(np.percentile(ctrl, 2.5)),
-            "control_hi": float(np.percentile(ctrl, 97.5)),
+            "control_lo": control_lo,
+            "control_hi": control_hi,
             "n_names": int(len(np.unique(names))), "n_rows": int(len(yn)),
         })
         print(f"  layer {li:3d}  transfer {point:.3f} "

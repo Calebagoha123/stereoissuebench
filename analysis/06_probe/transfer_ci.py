@@ -23,6 +23,10 @@ Balanced accuracy throughout, matching the curve it bounds.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 import argparse
 import sys
 from pathlib import Path
@@ -33,21 +37,7 @@ from sklearn.metrics import balanced_accuracy_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from train_identity_probe import RACE_GENDER, layer_X, load, transfer_pred
-
-
-def cluster_boot(y, pred, clusters, reps, rng):
-    """Percentile band for balanced accuracy, resampling whole issue clusters."""
-    uniq = np.unique(clusters)
-    idx_by_cluster = [np.where(clusters == c)[0] for c in uniq]
-    accs = []
-    for _ in range(reps):
-        take = rng.integers(0, len(uniq), len(uniq))
-        idx = np.concatenate([idx_by_cluster[t] for t in take])
-        yb = y[idx]
-        # A resample can drop a class entirely; balanced accuracy is then the mean
-        # over the classes that survive, which is the right conditional quantity.
-        accs.append(balanced_accuracy_score(yb, pred[idx]))
-    return np.asarray(accs)
+from transfer_namebank import cluster_boot
 
 
 def main() -> int:
@@ -56,7 +46,7 @@ def main() -> int:
     ap.add_argument("--acts", required=True)
     ap.add_argument("--meta", required=True)
     ap.add_argument("--out-dir", default="results/probe_internal")
-    ap.add_argument("--reps", type=int, default=1000)
+    ap.add_argument("--reps", type=int, default=100_000)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
 
@@ -76,16 +66,18 @@ def main() -> int:
           flush=True)
 
     rows = []
+    family_size = 3 * 2 * len(layers)  # three models, real and control bands
     for layer in layers:
         li = int(layer.split("_")[1])
         XL = layer_X(npz, layer)
         pred_n = transfer_pred(XL[ei], ye, XL[ni])
         point = balanced_accuracy_score(yn, pred_n)
         accs = cluster_boot(yn, pred_n, clusters, a.reps, rng)
-        rows.append({"layer": li, "chance": 0.25,
+        lo, hi = bootstrap_ci(accs, family_size)
+        rows.append({"ci_family_size": family_size, "layer": li, "chance": 0.25,
                      "label_to_name": point,
-                     "boot_lo": float(np.percentile(accs, 2.5)),
-                     "boot_hi": float(np.percentile(accs, 97.5)),
+                     "boot_lo": lo,
+                     "boot_hi": hi,
                      "boot_se": float(accs.std(ddof=1)), "reps": a.reps})
         print(f"  layer {li:3d}  transfer {point:.3f} "
               f"[{rows[-1]['boot_lo']:.3f}, {rows[-1]['boot_hi']:.3f}]", flush=True)

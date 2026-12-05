@@ -16,6 +16,10 @@ thesis actually uses), plus a confusion matrix and the refusal slice.
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv, result_csv_exists
 
 import argparse
 from pathlib import Path
@@ -99,8 +103,8 @@ def main() -> int:
     frames = {}
     for m in MODELS:
         p = rdir / f"bert_eval_{m}.csv"
-        if p.exists():
-            frames[m] = pd.read_csv(p)
+        if result_csv_exists(p):
+            frames[m] = read_result_csv(p)
         else:
             print(f"[skip] missing {p}")
     if not frames:

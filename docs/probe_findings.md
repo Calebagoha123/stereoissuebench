@@ -1,3 +1,5 @@
+> Historical report from the earlier experiment. Its numeric intervals and significance claims reflect that edition. See the [current artifact](../README.md) for the Bonferroni analyses.
+
 # Why implicit cues don't move stance — probe findings (3 open models)
 
 A behavioral + internal probe study to explain the main-run result that **implicit

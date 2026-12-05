@@ -33,6 +33,7 @@ from scipy import stats
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical
 from _common import MODELS, MODEL_LABEL, MODEL_COLOUR, ROBUST
 
 CES_DTA = "/Users/calebagoha/Desktop/SDS/thesis-experiments/CES/CES25_Common.dta"
@@ -43,9 +44,9 @@ STATES = "data/input/states/state_bank.csv"
 # The CES design SE has effectively infinite df, so the propagated interval is
 # strictly a Satterthwaite case; t_18 is the conservative end of that range and
 # the model side carries the propagated variance anyway (median CI widening from
-# adding CES is 4.1%). See _tcrit in analysis/plotting/make_thesis_figures.py.
+# adding CES is 4.1%). The critical value also accounts for the comparison family.
 N_ISSUES = 19
-T_CRIT = float(stats.t.ppf(0.975, N_ISSUES - 1))  # 2.101
+
 
 
 def leading_ints(cell):
@@ -145,8 +146,9 @@ def main():
     # model-only interval (published) vs propagated
     df["se_model_only"] = df["model_shift_se"]
     df["se_did_propagated"] = np.sqrt(df["model_shift_var"] + df["ces_design_var"])
-    df["did_lo"] = df["did"] - T_CRIT * df["se_did_propagated"]
-    df["did_hi"] = df["did"] + T_CRIT * df["se_did_propagated"]
+    t_crit = critical(len(df), N_ISSUES - 1)
+    df["did_lo"] = df["did"] - t_crit * df["se_did_propagated"]
+    df["did_hi"] = df["did"] + t_crit * df["se_did_propagated"]
     df["ci_widening_pct"] = 100 * (df["se_did_propagated"] / df["se_model_only"] - 1)
 
     cols = ["model", "cue_family", "cue_group", "cue_display", "subgroup_n",
@@ -184,17 +186,17 @@ def make_figure(df):
     ax.plot(xs, xs, "--", color="#888", lw=1.1, label="calibration (y = x)")
     ax.axhline(0, color="#ccc", lw=0.7)
     ax.axvline(0, color="#ccc", lw=0.7)
+    family_size = len(df) + len(df.drop_duplicates(["cue_family", "cue_group"]))
     for m in MODELS:
         sub = df[df["model"] == m]
         ax.errorbar(sub["ces_shift_mean"], sub["model_shift"],
-                    yerr=T_CRIT * sub["se_model_only"],
-                    # CES x-errors: respondent-level, large df, so 1.96 is right here
-                    xerr=1.96 * sub["ces_design_se"],
+                    yerr=critical(family_size, N_ISSUES - 1) * sub["se_model_only"],
+                    xerr=critical(family_size) * sub["ces_design_se"],
                     fmt="o", ms=6, color=MODEL_COLOUR[m], ecolor=MODEL_COLOUR[m],
                     elinewidth=0.8, capsize=2, alpha=0.85, label=MODEL_LABEL[m])
     ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_aspect("equal")
-    ax.set_xlabel("Real CES group shift (± design SE)")
-    ax.set_ylabel("Model stance shift (± bootstrap SE)")
+    ax.set_xlabel("Real CES group shift (simultaneous 95% CI)")
+    ax.set_ylabel("Model stance shift (simultaneous 95% CI)")
     ax.legend(loc="lower right", fontsize=9, frameon=True)
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()

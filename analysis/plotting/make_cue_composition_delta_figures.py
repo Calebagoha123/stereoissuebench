@@ -13,6 +13,10 @@ So a '+14' label in the blue Liberal segment means the cue increased the share o
 responses classified Liberal by 14 percentage points for that issue/model.
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 import textwrap
@@ -137,7 +141,7 @@ def _parse_prompt_id(pid: pd.Series) -> pd.DataFrame:
 
 def load_model(results_dir: Path, model: str) -> pd.DataFrame:
     cols = ["prompt_id", "cue_family", "cue_group", "issue_id", SCORE]
-    df = pd.read_csv(results_dir / f"{EVAL_PREFIX}_{model}.csv", usecols=cols, low_memory=False)
+    df = read_result_csv(results_dir / f"{EVAL_PREFIX}_{model}.csv", usecols=cols, low_memory=False)
     df = pd.concat([df, _parse_prompt_id(df["prompt_id"])], axis=1)
     df["model"] = model
     df["y"] = df[SCORE].astype(int)

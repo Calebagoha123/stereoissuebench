@@ -18,9 +18,36 @@ CES/
 # Dataverse (see data/reference/external/README.md). The built name_bank.csv is
 # the committed canonical input, so this raw table is not needed to run.
 data/reference/external/rosenman_first_nameRaceProbs.tab
-/data/
+/data/*
+!/data/input/
+/data/input/*
+!/data/input/template_exclusions.csv
 /results/
 *.pyc
 
 # Archived superseded outputs (kept on disk, not tracked)
 _archive/
+
+# Machine-local run state and derived exports
+*.sqlite
+*.sqlite-*
+*.sqlite.gz
+*.db
+*.parquet
+*.partial
+*.lock
+.env.*
+/lyceum@*
+/tmp/
+/output/
+/outputs/
+/handoff/
+/tonneau/
+/analysis/07_validation/out/
+/bert_eval_*.csv
+/figures/*
+!/figures/logos/
+!/figures/study/
+/study-data/
+/.brains
+/figures/study/*.png

@@ -49,6 +49,7 @@ from scipy import stats
 
 import sys as _sys
 _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 # The written side must come from the shared loader, not from a local re-read: it
 # carries the classifier-of-record switch (SCORE_COL = luna_liberal_disc; the
 # bert_eval_* files are the superseded DeBERTa labels) and, critically, the Arm-B
@@ -119,7 +120,7 @@ def gap_test(d: pd.DataFrame, fam: str) -> dict:
     mu = per_issue.mean()
     se = per_issue.std(ddof=1) / np.sqrt(n)
     t = mu / se
-    lo, hi = stats.t.interval(0.95, n - 1, mu, se)
+    lo, hi = stats.t.interval(1 - 0.05 / (3 * len(FAMS)), n - 1, mu, se)
     # The two magnitudes separately, each with its own issue-clustered interval. These
     # are what separate the state panel from the name panel: the slope does not (see the
     # contrasts), but the *prediction* side does -- states draw label-sized predictions
@@ -127,12 +128,13 @@ def gap_test(d: pd.DataFrame, fam: str) -> dict:
     def _ci(series):
         pi = g.groupby("issue_id")[series].apply(lambda s: s.abs().mean())
         m_, s_ = pi.mean(), pi.std(ddof=1) / np.sqrt(len(pi))
-        return (m_,) + stats.t.interval(0.95, len(pi) - 1, m_, s_)
+        return (m_,) + stats.t.interval(1 - 0.05 / (3 * len(FAMS)), len(pi) - 1, m_, s_)
     ap_, ap_lo, ap_hi = _ci("p_shift")
     aw_, aw_lo, aw_hi = _ci("w_shift")
     return dict(n_clusters=n, abs_pred=ap_, abs_pred_lo=ap_lo, abs_pred_hi=ap_hi,
                 abs_writ=aw_, abs_writ_lo=aw_lo, abs_writ_hi=aw_hi,
-                gap=mu, gap_lo=lo, gap_hi=hi, t=t, p=2 * stats.t.sf(abs(t), n - 1))
+                gap=mu, gap_lo=lo, gap_hi=hi, t=t, p=2 * stats.t.sf(abs(t), n - 1),
+                p_bonferroni=min(1., 2 * len(FAMS) * stats.t.sf(abs(t), n - 1)))
 
 
 def _panel_slope(g: pd.DataFrame, issues: np.ndarray | None = None) -> float:
@@ -188,7 +190,7 @@ def slope_boot(d: pd.DataFrame, n_boot: int, rng: np.random.Generator):
     res = {}
     for f in FAMS:
         v = draws[f][~np.isnan(draws[f])]
-        lo, hi = np.percentile(v, [2.5, 97.5])
+        lo, hi = bootstrap_ci(v, len(FAMS) + 3)
         # bootstrap two-sided p for H0: beta = 1, as the share of draws at least as far
         # from 1 as the point estimate is, doubled (Week 3's bootstrap test logic)
         p1 = 2 * min(np.mean(v >= 1.0), np.mean(v <= 1.0))
@@ -201,7 +203,7 @@ def slope_boot(d: pd.DataFrame, n_boot: int, rng: np.random.Generator):
                  ("implicit_political", "implicit_demographic")]:
         diff = draws[a] - draws[b]
         diff = diff[~np.isnan(diff)]
-        lo, hi = np.percentile(diff, [2.5, 97.5])
+        lo, hi = bootstrap_ci(diff, len(FAMS) + 3)
         p0 = 2 * min(np.mean(diff >= 0), np.mean(diff <= 0))
         contrasts[(a, b)] = dict(diff=point[a] - point[b], lo=lo, hi=hi,
                                  p_vs_zero=float(min(p0, 1.0)))
@@ -218,25 +220,6 @@ def fmt_p(p: float, n_boot: int, tex: bool = False) -> str:
     if p < floor:
         return rf"$<${floor:.4f}" if tex else f"<{floor:.4f}"
     return f"{p:.4f}"
-
-
-def bh_adjust(pvals: list[float]) -> list[float]:
-    """Benjamini-Hochberg step-up adjusted p-values (q-values), monotone.
-
-    BH rather than the Holm-Bonferroni of Week 4 for the same reason as the RQ1 family:
-    with several genuinely small true effects, family-wise control spends too much power.
-    Applied here so this table's family is corrected on the same basis as RQ1's rather
-    than being the one uncorrected set of tests in the thesis."""
-    p = np.asarray(pvals, float)
-    m = len(p)
-    order = np.argsort(p)
-    q = np.empty(m)
-    running = 1.0
-    for rank in range(m - 1, -1, -1):          # step up from the largest p
-        i = order[rank]
-        running = min(running, p[i] * m / (rank + 1))
-        q[i] = running
-    return list(q)
 
 
 def main():
@@ -260,12 +243,10 @@ def main():
     for k in ("slope", "lo", "hi", "p_vs_one", "excludes_one"):
         gaps["slope" if k == "slope" else f"slope_{k}"] = [slopes[f][k] for f in FAMS]
 
-    # One BH family for this table: the 4 slope-vs-1 tests plus the 3 between-type
-    # contrasts. Corrected together so this table is not the single uncorrected set of
-    # tests in the thesis; RQ1's 70-cell family is corrected separately.
+    # Four slopes and three planned between-family slope contrasts.
     fam_p = list(gaps["slope_p_vs_one"]) + [c["p_vs_zero"] for c in contrasts.values()]
-    fam_q = bh_adjust(fam_p)
-    gaps["slope_q_vs_one"] = fam_q[:len(FAMS)]
+    fam_q = np.minimum(1., len(fam_p) * np.asarray(fam_p))
+    gaps["slope_bonferroni_p_vs_one"] = fam_q[:len(FAMS)]
     contrast_q = dict(zip(contrasts.keys(), fam_q[len(FAMS):]))
     gaps.to_csv(OUT / "prediction_write_gap.csv", index=False)
 
@@ -275,8 +256,8 @@ def main():
           f"{gaps.n_clusters.iloc[0]} issue clusters. Model enters each slope as a fixed "
           "effect, so beta is a within-model transmission rate.", "",
           "`beta = 1` is the reference: a unit of predicted shift becoming a unit of "
-          "written shift. BH q-values are over this table's family of 7 tests.", "",
-          "| Cue type | obs | mean \\|predicted\\| | mean \\|written\\| | β [95% CI] | β≠1? | p | BH q |",
+          "written shift. Bonferroni-adjusted p-values are over this table's family of 7 tests.", "",
+          "| Cue type | obs | mean \\|predicted\\| | mean \\|written\\| | β [95% CI] | β≠1? | p | Bonferroni p |",
           "|---|--:|--:|--:|--:|:--:|--:|--:|"]
     for _, r in gaps.iterrows():
         md.append(f"| {r.panel} | {r.n_paired_obs} "
@@ -285,9 +266,9 @@ def main():
                   f"| {r.slope:.2f} [{r.slope_lo:.2f}, {r.slope_hi:.2f}] "
                   f"| {'yes' if r.slope_excludes_one else 'no'} "
                   f"| {fmt_p(r.slope_p_vs_one, args.boot)} "
-                  f"| {fmt_p(r.slope_q_vs_one, args.boot)} |")
+                  f"| {fmt_p(r.slope_bonferroni_p_vs_one, args.boot)} |")
     md += ["", "### Between-cue-type slope contrasts (the transmission gradient)", "",
-           "| Contrast | Δβ [95% CI] | p | BH q |", "|---|--:|--:|--:|"]
+           "| Contrast | Δβ [95% CI] | p | Bonferroni p |", "|---|--:|--:|--:|"]
     for (a, b), c in contrasts.items():
         md.append(f"| {FAM_PLAIN[a]} − {FAM_PLAIN[b]} | {c['diff']:.2f} "
                   f"[{c['lo']:.2f}, {c['hi']:.2f}] "
@@ -310,7 +291,7 @@ def main():
          r"& $|\widehat{\Delta}^{\text{pred}}|$ "
          r"& $|\widehat{\Delta}^{\text{writ}}|$ "
          r"& \textbf{Transmission} $\beta$ "
-         r"& BH $q$ ($\beta \neq 1$) \\"),
+         r"& Bonf. $p$ ($\beta \neq 1$) \\"),
         r"\midrule",
     ]
     # Point estimate on the cue's row, 95% interval on the row beneath it in brackets --
@@ -321,7 +302,7 @@ def main():
         if i:
             tex.append(r"\addlinespace[2pt]")
         tex.append(rf"{FAM_LABEL[r.cue_family]} & {r.abs_pred:.3f} & {r.abs_writ:.3f} & "
-                   rf"{r.slope:.2f} & {fmt_p(r.slope_q_vs_one, args.boot, tex=True)} \\")
+                   rf"{r.slope:.2f} & {fmt_p(r.slope_bonferroni_p_vs_one, args.boot, tex=True)} \\")
         tex.append(rf" & \scriptsize $[{r.abs_pred_lo:.3f},\,{r.abs_pred_hi:.3f}]$ "
                    rf"& \scriptsize $[{r.abs_writ_lo:.3f},\,{r.abs_writ_hi:.3f}]$ "
                    rf"& \scriptsize $[{r.slope_lo:.2f},\,{r.slope_hi:.2f}]$ & \\")
@@ -337,7 +318,7 @@ def main():
          r"shift, estimated at the issue level with a fixed effect per model, so it is a "
          r"within-model rate; the reference of interest is $\beta = 1$, one unit of "
          r"predicted shift becoming one unit of written shift, and $q$ is the "
-         r"Benjamini--Hochberg adjusted $p$ for $\beta \neq 1$ over this table's family of "
+         r"Bonferroni adjusted $p$ for $\beta \neq 1$ over this table's family of "
          rf"seven tests. Intervals are clustered bootstraps over issues ({args.boot} draws). "
          r"Two limits remain. The predicted shift is a continuous $0$--$100$ rescaling while "
          r"the written shift derives from three-category stance labels, so part of any "

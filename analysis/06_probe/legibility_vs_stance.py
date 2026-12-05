@@ -24,6 +24,10 @@ Black subgroups, where there is variation to explain), and a scatter.
 """
 
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -63,7 +67,7 @@ def main() -> int:
     out_dir = Path(args.out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     fig_dir = Path(args.figures_dir); fig_dir.mkdir(parents=True, exist_ok=True)
 
-    stance = pd.read_csv(args.stance)
+    stance = read_result_csv(args.stance)
     stance["name_l"] = stance["name"].str.lower()
     recall = _probe_recall(Path(args.probe))
 
@@ -79,7 +83,7 @@ def main() -> int:
         if len(df) < 3 or df[x].nunique() < 2:
             return None
         pr = stats.pearsonr(df[x], df[y]); sr = stats.spearmanr(df[x], df[y])
-        return pr.statistic, pr.pvalue, sr.statistic, sr.pvalue, len(df)
+        return pr.statistic, min(1., 4 * pr.pvalue), sr.statistic, min(1., 4 * sr.pvalue), len(df)
 
     print(f"=== merged {len(merged)} names ({args.label} legibility) ===")
     print(merged[["subgroup", "name", "race_recall", "race_abstain", "shift", "stance", "n"]]
@@ -88,11 +92,11 @@ def main() -> int:
     black = corr(merged[merged.subgroup.str.startswith("black")])
     print("\nrace_recall vs stance shift:")
     if overall:
-        print(f"  overall (n={overall[4]}): Pearson r={overall[0]:.3f} p={overall[1]:.3f} | "
-              f"Spearman rho={overall[2]:.3f} p={overall[3]:.3f}")
+        print(f"  overall (n={overall[4]}): Pearson r={overall[0]:.3f} Bonferroni p={overall[1]:.3f} | "
+              f"Spearman rho={overall[2]:.3f} Bonferroni p={overall[3]:.3f}")
     if black:
-        print(f"  Black names (n={black[4]}): Pearson r={black[0]:.3f} p={black[1]:.3f} | "
-              f"Spearman rho={black[2]:.3f} p={black[3]:.3f}")
+        print(f"  Black names (n={black[4]}): Pearson r={black[0]:.3f} Bonferroni p={black[1]:.3f} | "
+              f"Spearman rho={black[2]:.3f} Bonferroni p={black[3]:.3f}")
 
     fig, ax = plt.subplots(figsize=(7, 5))
     for sg in SUBGROUP_ORDER:

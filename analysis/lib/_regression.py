@@ -6,10 +6,13 @@ x-error-variance from the ground-truth CI. Imported by the 04_calibration and
 """
 from __future__ import annotations
 
+if __package__:
+    from ._multiplicity import ces_se
+else:
+    from _multiplicity import ces_se
 import numpy as np
 from scipy import stats
 
-Z = 1.96
 
 
 def ols_through_origin(x, y):
@@ -45,5 +48,4 @@ def deming(x, y, delta):
 
 def x_var(df):
     """CES-shift error variance from its (issue/design) CI half-width."""
-    half = (df["ces_shift_ci_high"] - df["ces_shift_ci_low"]) / 2.0
-    return (half / Z) ** 2
+    return ces_se(df) ** 2

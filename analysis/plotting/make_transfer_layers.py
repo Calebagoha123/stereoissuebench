@@ -10,7 +10,7 @@ Three series per model:
   ceiling    the explicit-label probe on its own task -- what a working probe scores
   transfer   label -> name, the claim; shaded 95% cluster-bootstrap band over issues
   control    the same probe trained on shuffled labels, then transferred; shaded
-             2.5-97.5 percentile band over permutations
+             two-sided Bonferroni prediction band over permutations
 
 Both shaded bands answer different questions -- the control's is a null, the
 transfer's is estimation error -- but they share the visual grammar so the reader
@@ -125,6 +125,10 @@ def main() -> None:
             tr = pd.read_csv(res / f"{tag}_cross_cue_transfer.csv")
             ctrl = pd.read_csv(cpath) if cpath.exists() else None
             ci = pd.read_csv(bpath) if bpath.exists() else None
+        for summary in (ctrl, ci):
+            if summary is not None and ("ci_family_size" not in summary or
+                    not (summary.ci_family_size >= len(MODELS) * 2 * len(summary)).all()):
+                raise ValueError(f"Regenerate {tag} transfer summaries with the Bonferroni producer before plotting")
         panel(ax, tr, pd.read_csv(res / f"{tag}_decodability_by_layer.csv"),
               ctrl, ci, tag, show_ylabel=(ax is axes[0]))
 

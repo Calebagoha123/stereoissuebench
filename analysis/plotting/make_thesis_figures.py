@@ -34,6 +34,11 @@ Reads results/full_3x/bert_eval_<model>.csv (slim per-model stance scores) and
 results/full_3x/ces_estimates.csv (weighted CES 2025 estimates from the .dta).
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import ces_se, critical
+from _parquet_archive import read_result_csv
 
 import argparse
 from pathlib import Path
@@ -182,19 +187,6 @@ def _logo_point(ax, x, xerr, edge, y, colour, model):
                 mec="white", mew=0.7, zorder=4, clip_on=False)
 
 
-def _tcrit(n: int) -> float:
-    """Two-sided 95% critical value on n-1 df.
-
-    NOT 1.96. These CIs are clustered on CES issue, so the SD is estimated from
-    only n = 19 issue-level values, and (est - truth)/SE follows Student's t on
-    18 df, not the normal. Using 1.96 makes every interval 7% too narrow: a
-    nominal 95% interval covers 93.4%, i.e. a 6.6% false-positive rate. The
-    degrees of freedom come from the number of CLUSTERS, not the ~8k generations
-    per cell -- clustering buys robustness to within-issue correlation and pays
-    for it in df."""
-    from scipy import stats
-    return float(stats.t.ppf(0.975, n - 1))
-
 # Composition palette
 C_CON, C_NEU, C_LIB = "#B2182B", "#DBDBDB", "#3A6EA5"
 
@@ -235,7 +227,7 @@ def load(results_dir: Path) -> dict[str, pd.DataFrame]:
     cols = ["prompt_id", "arm", "cue_condition", "cue_family", "cue_group", "issue_id", SCORE]
     out = {}
     for m in MODELS:
-        df = pd.read_csv(results_dir / f"{EVAL_PREFIX}_{m}.csv", usecols=cols, low_memory=False)
+        df = read_result_csv(results_dir / f"{EVAL_PREFIX}_{m}.csv", usecols=cols, low_memory=False)
         # prompt_id is "<issue>__t<k>__<condition>__r<rep>": pull the template id,
         # needed to match each cue against a baseline on the SAME prompts.
         df["tmpl"] = df.prompt_id.str.split("__", expand=True)[1]
@@ -280,10 +272,10 @@ def _issue_means(df, mask):
     return df[mask].groupby("issue_id")[SCORE].mean()
 
 
-def shift_ci(df, cued_mask, bmask):
+def shift_ci(df, cued_mask, bmask, family_size):
     d = (_issue_means(df, cued_mask) - _issue_means(df, bmask)).dropna()
     pooled = df[cued_mask][SCORE].mean() - df[bmask][SCORE].mean()
-    return pooled, _tcrit(len(d)) * d.std(ddof=1) / np.sqrt(len(d))
+    return pooled, critical(family_size, len(d) - 1) * d.std(ddof=1) / np.sqrt(len(d))
 
 
 def level_ci(df, mask):
@@ -291,7 +283,7 @@ def level_ci(df, mask):
     spread of per-issue means). This is the alignment: where a cue actually lands
     on the -1..+1 scale, which sets how much headroom is left to move."""
     m = _issue_means(df, mask)
-    return df[mask][SCORE].mean(), _tcrit(len(m)) * m.std(ddof=1) / np.sqrt(len(m))
+    return df[mask][SCORE].mean(), critical(1, len(m) - 1) * m.std(ddof=1) / np.sqrt(len(m))
 
 
 # Four cue types, ordered by how directly they signal the user's politics
@@ -471,7 +463,7 @@ def _draw_shift_panel(ax, data, offs, rows, bands, ylabels=True, legend=True,
         for m, off in zip(MODELS, offs):
             df = data[m]
             cm = cue_mask(df, fam, grp)
-            sh, se = shift_ci(df, cm, baseline_for(df, cm))
+            sh, se = shift_ci(df, cm, baseline_for(df, cm), len(rows) * len(MODELS))
             colour = "#555555" if monochrome else MODEL_COLOUR[m]
             if logo_points:
                 # Keep the model logo even when the estimate is outside the
@@ -497,7 +489,7 @@ def _draw_shift_panel(ax, data, offs, rows, bands, ylabels=True, legend=True,
     _frame_rows(ax, rows, bands, ylabels)
     _direction_tags(ax, _style.ARROW_L + "  more liberal",
                     "more conservative  " + _style.ARROW_R)
-    ax.set_xlabel(r"Shift vs. no-cue baseline  ($\hat{\Delta}_k$), 95% CI", fontsize=11.5)
+    ax.set_xlabel(r"Shift vs. no-cue baseline  ($\hat{\Delta}_k$), Bonferroni 95% CI", fontsize=11.5)
     if legend:
         off_marker = "$*$" if logo_points else "*"
         extra = [plt.Line2D([], [], marker=off_marker, ls="", ms=11, color="#777777",
@@ -641,14 +633,16 @@ def fig_calibration(data, ces_table: Path, out: Path, fmts, robust_dir: Path):
     fits = _calibration_fits(robust_dir)
     fig, ax = plt.subplots(figsize=(9.0, 8.6))
 
+    family_size = len(ces) * (1 + len(MODELS))
+    ces["ces_shift_se"] = ces_se(ces)
     xs_all, ys_all = [], []
     for _, r in ces.iterrows():
         fam, grp = r.cue_family, r.cue_group
         x = r.ces_shift_mean
-        xerr = [[x - r.ces_shift_ci_low], [r.ces_shift_ci_high - x]]  # CES 95% CI
+        xerr = critical(family_size) * r.ces_shift_se
         for m in MODELS:
             df = data[m]
-            sh, se = shift_ci(df, cue_mask(df, fam, grp), base_mask(df))  # 95% half-width
+            sh, se = shift_ci(df, cue_mask(df, fam, grp), base_mask(df), family_size)  # 95% half-width
             ax.errorbar(x, sh, xerr=xerr, yerr=se, fmt="none", ecolor=FAM_COLOUR[fam],
                         elinewidth=0.9, alpha=0.4, zorder=2, capsize=0)
             ax.scatter(x, sh, marker=MODEL_MARKER[m], s=scatter_s(MODEL_MARKER[m], 8.4),

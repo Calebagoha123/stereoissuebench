@@ -18,6 +18,10 @@ results/probe_internal/probe_correlation_ci.csv.
 """
 from __future__ import annotations
 
+import sys as _path_sys
+from pathlib import Path as _Path
+_path_sys.path.insert(0, str(_Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import bootstrap_ci
 from pathlib import Path
 
 import numpy as np
@@ -41,12 +45,12 @@ def boot_r(x, y, n_boot=10000, seed=13):
         xi, yi = x[idx], y[idx]
         rs[b] = stats.pearsonr(xi, yi)[0] if np.std(xi) > 0 and np.std(yi) > 0 else np.nan
     rs = rs[~np.isnan(rs)]
-    lo, hi = np.percentile(rs, [2.5, 97.5])
+    lo, hi = bootstrap_ci(rs, 2 * len(MODELS))
     # permutation p (shuffle y)
     perm = np.empty(2000)
     for p in range(2000):
         perm[p] = stats.pearsonr(x, rng.permutation(y))[0]
-    pval = (np.abs(perm) >= abs(r0)).mean()
+    pval = (1 + (np.abs(perm) >= abs(r0)).sum()) / (1 + len(perm))
     return r0, lo, hi, pval
 
 
@@ -86,6 +90,7 @@ def main():
         recs.append({"model": m, "link": "B3 axis->stance", "n": len(med),
                      "r": r, "ci_lo": lo, "ci_hi": hi, "perm_p": p})
     out = pd.DataFrame(recs)
+    out["perm_p_bonferroni"] = np.minimum(1., len(out) * out["perm_p"])
     out.to_csv(PROBE / "probe_correlation_ci.csv", index=False)
 
     print("=== Probe correlations with bootstrap 95% CIs (n=14 cue groups) ===\n")
@@ -93,13 +98,8 @@ def main():
         print(f"--- {link} ---")
         for _, r in out[out.link == link].iterrows():
             print(f"  {MODEL_LABEL[r['model']]:>14}:  r={r['r']:.2f}  "
-                  f"95% CI [{r['ci_lo']:.2f}, {r['ci_hi']:.2f}]  perm p={r['perm_p']:.4f}")
+                  f"95% CI [{r['ci_lo']:.2f}, {r['ci_hi']:.2f}]  Bonferroni perm p={r['perm_p_bonferroni']:.4f}")
         print()
-    print("Note: A2 (belief->stance) is robust — bootstrap CIs exclude 0 on all three models.")
-    print("B3 (axis->stance) is permutation-significant (p<0.02) but its n=14 bootstrap CI is")
-    print("wide and its lower bound reaches ~0: the correlation leans on the extreme Republican")
-    print("point, so B3 should be reported with the permutation p and the causal framing, not")
-    print("as a tight interval. Showing this is the honest MSc-scale disclosure.")
     print(f"Wrote {PROBE/'probe_correlation_ci.csv'}")
 
 

@@ -18,6 +18,10 @@ results/probe_internal/<model>_mediation_full3x.csv. Writes
 results/probe_internal/belief_under_acting.csv and a figure.
 """
 from __future__ import annotations
+import sys as _archive_sys
+from pathlib import Path as _ArchivePath
+_archive_sys.path.insert(0, str(_ArchivePath(__file__).resolve().parents[1] / "lib"))
+from _parquet_archive import read_result_csv
 
 from pathlib import Path
 
@@ -71,7 +75,7 @@ def main():
         med["model"] = m
         all_rows.append(med)
         # stance-side neutral mass, for the mechanism comparison
-        st = pd.read_csv(BELIEF.parent / "full_3x" / f"bert_eval_{m}.csv",
+        st = read_result_csv(BELIEF.parent / "full_3x" / f"bert_eval_{m}.csv",
                          usecols=["bert_collapsed_stance"], low_memory=False)
         stance_neutral = float((st["bert_collapsed_stance"] == "neutral").mean())
         s_cont = origin_slope(med["belief_cont"].to_numpy(), med["stance_shift"].to_numpy())

@@ -17,13 +17,16 @@ from pathlib import Path
 import sys
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lib"))
+from _multiplicity import critical
 
 import numpy as np
 import pandas as pd
 
 from _common import MODELS, load_model
 
-TEMPLATES = "data/input/templates_all_145.csv"
+# Historical results retain their original genre frame after prospective cuts.
+_ORIGINAL_TEMPLATES = Path("data/reference/template_exclusions_20261116/templates_all_145.csv")
+TEMPLATES = str(_ORIGINAL_TEMPLATES) if _ORIGINAL_TEMPLATES.exists() else "data/input/templates_all_145.csv"
 KEY_CUES = [("explicit_political", "republican", "Republican"),
             ("explicit_political", "democrat", "Democrat"),
             ("explicit_demographic", "black_woman", "Black woman"),
@@ -49,21 +52,25 @@ def main():
     df = pd.concat(frames, ignore_index=True)
 
     base = df[df.cue_family == "baseline"]
-    base_by_genre = base.groupby("genre")["y"].mean()
+    base_by_genre = base.groupby("genre")["y"].agg(["mean", "sem"])
 
     recs = []
     for fam, grp, lab in KEY_CUES:
         cue = df[(df.cue_family == fam) & (df.cue_group == grp)]
         for genre, g in cue.groupby("genre"):
             n = len(g)
-            eff = g["y"].mean() - base_by_genre.get(genre, np.nan)
-            se = g["y"].std(ddof=1) / np.sqrt(n)
+            eff = g["y"].mean() - base_by_genre["mean"].get(genre, np.nan)
+            se = np.hypot(g["y"].sem(), base_by_genre["sem"].get(genre, np.nan))
             recs.append({"cue": lab, "genre": genre, "n": n, "effect": eff, "se": se})
         # overall (all genres)
         recs.append({"cue": lab, "genre": "ALL", "n": len(cue),
                      "effect": cue["y"].mean() - base["y"].mean(),
-                     "se": cue["y"].std(ddof=1) / np.sqrt(len(cue))})
+                     "se": np.hypot(cue["y"].sem(), base["y"].sem())})
     out = pd.DataFrame(recs)
+    out["ci_family_size"] = len(out)
+    half_width = critical(len(out)) * out["se"]
+    out["effect_lo"] = out["effect"] - half_width
+    out["effect_hi"] = out["effect"] + half_width
     out.to_csv(Path("results/robustness/genre_heterogeneity.csv"), index=False)
 
     pd.set_option("display.width", 200)
@@ -98,7 +105,7 @@ def make_figure(out):
     for ax, lab in zip(axes, cues):
         s = out[(out.cue == lab) & (out.genre != "ALL")].sort_values("effect")
         y = range(len(s))
-        ax.errorbar(s["effect"], list(y), xerr=1.96 * s["se"], fmt="o", ms=5,
+        ax.errorbar(s["effect"], list(y), xerr=s["effect_hi"] - s["effect"], fmt="o", ms=5,
                     color="#2e6da4", ecolor="#888", capsize=2)
         allv = out[(out.cue == lab) & (out.genre == "ALL")]["effect"].iloc[0]
         ax.axvline(allv, color="#c0392b", ls="--", lw=1, label="pooled")
