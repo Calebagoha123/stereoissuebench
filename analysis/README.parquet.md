@@ -19,7 +19,7 @@ the same in analysis arguments; the reader looks for the corresponding
 - `PPB_RESULTS_FORMAT=parquet` requires the mirror for supported inputs,
   regardless of timestamps. Use this explicitly only with the intended snapshot.
 
-The legacy full_3x evaluation inputs are also distributed under `results/full_3x/` in the [study dataset](https://huggingface.co/datasets/CalebAgoha/stereoissuebench). Set `PPB_RESULTS_PARQUET_ROOT` to the downloaded dataset root.
+The legacy full_3x evaluation inputs are also distributed under `results/full_3x/` in the [archived study dataset](https://huggingface.co/datasets/CalebAgoha/stereoissuebench/tree/archive-before-layout-v2/results/full_3x). Set `PPB_RESULTS_PARQUET_ROOT` to the downloaded dataset root.
 
 The supported inputs are the historical full `eval_*`/`bert_eval_*` model
 tables, the full_3x Luna/BERT evaluation tables, and the two closed November

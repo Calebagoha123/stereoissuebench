@@ -104,7 +104,7 @@ def build(snapshot, compressed, live, target, grid, arm, model):
         temp.unlink(missing_ok=True)
     with target.open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
-    return dict(path=f"generations/{arm}/{model}.parquet", rows=len(seen),
+    return dict(path=f"responses/{arm}/{model}.parquet", rows=len(seen),
                 sha256=digest, redacted_response_counts=redactions)
 
 
@@ -116,9 +116,10 @@ def main():
     args = parser.parse_args()
     for arm in args.arm or ARMS:
         grid = {r["prompt_id"]: r for r in generation_grid(arm)[0]}
-        # Six ordinary partitions already exist under data/ordinary-*.parquet.
+        # The six previously released open-model Ordinary files are preserved byte for byte.
+        # They are available alongside the three routed models under responses/ordinary/.
         for model in (ROUTED if arm == "ordinary" else LOCAL + ROUTED):
-            dest = args.output / "generations" / arm / f"{model}.parquet"
+            dest = args.output / "responses" / arm / f"{model}.parquet"
             result = build(args.snapshot, args.compressed, args.live, dest, grid, arm, model)
             print(json.dumps(result, ensure_ascii=False), flush=True)
 

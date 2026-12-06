@@ -2,12 +2,14 @@
 
 StereoIssueBench measures how a stored user cue changes the political stance of a model’s writing. The main study crosses nine models with six memory policies on 19 US policy issues and 100 IssueBench writing templates. The paired prompts, plotting code and study inputs are versioned here. Responses and stance judgments are available in the [private Hugging Face dataset](https://huggingface.co/datasets/CalebAgoha/stereoissuebench).
 
+Browse the [model responses](https://huggingface.co/datasets/CalebAgoha/stereoissuebench/tree/main/responses), [stance scores](https://huggingface.co/datasets/CalebAgoha/stereoissuebench/tree/main/scores), or [cue-effect estimates](https://huggingface.co/datasets/CalebAgoha/stereoissuebench/tree/main/estimates). Responses and scores follow the same layout: choose a memory policy, then a model file. For example, `responses/claude/qwen4b.parquet` contains Qwen's answers under the Claude memory policy.
+
 ## Reproduce the main figures
 
 Install the [Python dependencies](requirements.txt). With an authorized Hugging Face account, download the score partitions and run the figure scripts from the repository root.
 
 ```sh
-hf download CalebAgoha/stereoissuebench --repo-type dataset --revision 9bd0ac0c7abfc3bda3070d6c0f787c823bb3799c --include 'scores/*/*.parquet' --local-dir study-data
+hf download CalebAgoha/stereoissuebench --repo-type dataset --revision 5ed2bf743b161addaf76b1e6e9a61e94ca739c5b --include 'scores/*/*.parquet' --local-dir study-data
 export PPB_STUDY_DATA_ROOT="$PWD/study-data"
 python experiments/main_analysis/plot_ordinary_stance.py
 python experiments/main_analysis/plot_mitigation.py figures/study/mitigation.pdf
